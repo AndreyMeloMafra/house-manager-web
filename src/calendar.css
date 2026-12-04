@@ -40,6 +40,9 @@
 .calendar-entry strong::before, .calendar-entry small::before { content: ' · '; }
 .calendar-entry small { font: inherit; }
 .calendar-entry img { flex-shrink: 0; }
+.calendar-cancelled { color: #8c332d; }
+.calendar-entry-state { display: block; font-weight: 700; }
+.calendar-recurrence { display: grid; gap: 10px; }
 .calendar-actions { display: grid; gap: 8px; max-width: 320px; }
 .calendar-details { display: grid; gap: 8px; max-width: 760px; }
 .calendar-details div, .calendar-confirm { background: white; border: 1px solid #d9ded5; border-radius: 12px; padding: 12px; }

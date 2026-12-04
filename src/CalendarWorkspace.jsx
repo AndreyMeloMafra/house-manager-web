@@ -11,6 +11,7 @@ import './finance.css';
 import './calendar.css';
 
 const visibilityNames = { PERSONAL: 'Pessoal', HOUSEHOLD: 'Compartilhado' };
+const recurrenceNames = { DAILY: 'Diária', WEEKLY: 'Semanal', MONTHLY: 'Mensal' };
 
 async function calendarRequest(houseId, suffix, options) {
   const response = await fetch('/api/v1/houses/' + encodeURIComponent(houseId) + '/calendar/events' + suffix, options);
@@ -35,9 +36,9 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
   const [attempt, reload] = useState(0);
   const [form, setForm] = useState(null);
   const [detailId, setDetailId] = useState(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
-  const [confirm, setConfirm] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [confirm, setConfirm] = useState(null);
   const request = useRef(null);
   const today = localDateTime(Date.now(), zone).date;
   const week = weekChoice ?? monday(today);
@@ -83,8 +84,8 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
   function showWeek() {
     setForm(null);
     setDetailId(null);
-    setConfirm(false);
-    setDeleteError('');
+    setConfirm(null);
+    setActionError('');
   }
 
   async function write(method, id, data) {
@@ -101,21 +102,32 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
     } else {
       if (method === 'POST') setWeekChoice(monday(eventDays(saved.body, zone).first));
       setForm(null);
-      setNotice('Compromisso salvo.');
+      if (method === 'PATCH') {
+        setLoaded(current => current && { ...current,
+          events: current.events.map(item => item.id === id ? saved.body : item) });
+      }
+      setNotice(data?.status === 'CANCELLED' ? 'Compromisso cancelado.' : 'Compromisso salvo.');
     }
     reload(value => value + 1);
   }
 
-  async function remove() {
-    setDeleting(true);
-    setDeleteError('');
+  async function confirmAction() {
+    setConfirming(true);
+    setActionError('');
     try {
-      await write('DELETE', detail.id);
+      if (confirm === 'cancel') await write('PATCH', detail.id, { status: 'CANCELLED' });
+      else await write('DELETE', detail.id);
+      setConfirm(null);
     } catch (failure) {
-      setDeleteError(failure.message);
+      setActionError(failure.message);
     } finally {
-      setDeleting(false);
+      setConfirming(false);
     }
+  }
+
+  function ask(action) {
+    setActionError('');
+    setConfirm(action);
   }
 
   return <main className="shopping-page shopping-removing finance-page calendar-page">
@@ -150,18 +162,26 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
         onSave={data => write(form.event ? 'PATCH' : 'POST', form.event?.id, data)} />
         : detail ? <>
           <h1>{detail.title}</h1>
-          <p className="shopping-intro">{visibilityNames[detail.visibility]} · {house.name}</p>
+          <p className="shopping-intro">{visibilityNames[detail.visibility]} · {house.name}
+            {detail.status === 'CANCELLED' && <> · <strong className="calendar-cancelled">Cancelado</strong></>}</p>
           <EventDetails event={detail} zone={zone} members={members} />
           {house.canEdit && detail.createdBy === userId && <>
             <div className="calendar-actions">
-              <button type="button" className="primary" onClick={() => { setNotice(''); setForm({ event: detail }); }}>Editar compromisso</button>
-              <button type="button" className="quiet-action" onClick={() => setConfirm(true)}>Excluir compromisso</button>
+              <button type="button" className="primary" disabled={confirming}
+                onClick={() => { setNotice(''); ask(null); setForm({ event: detail }); }}>Editar compromisso</button>
+              {detail.status !== 'CANCELLED' && <button type="button" className="quiet-action" disabled={confirming}
+                onClick={() => ask('cancel')}>Cancelar compromisso</button>}
+              <button type="button" className="quiet-action" disabled={confirming}
+                onClick={() => ask('delete')}>Excluir compromisso</button>
             </div>
-            {confirm && <section className="calendar-confirm" aria-label="Confirmar exclusão">
-              <p>Excluir este compromisso da agenda?</p>
-              <button type="button" className="danger-button" disabled={deleting} onClick={remove}>Confirmar exclusão</button>
-              <button type="button" className="quiet-action" disabled={deleting} onClick={() => setConfirm(false)}>Cancelar</button>
-              {deleteError && <p className="error" role="alert">{deleteError}</p>}
+            {confirm && <section className="calendar-confirm" aria-label={confirm === 'cancel' ? 'Confirmar cancelamento' : 'Confirmar exclusão'}>
+              <p>{confirm === 'cancel' ? 'Cancelar esta ocorrência? Ela continuará visível na agenda.'
+                : 'Excluir este compromisso da agenda?'}</p>
+              <button type="button" className="danger-button" disabled={confirming} onClick={confirmAction}>
+                {confirm === 'cancel' ? 'Confirmar cancelamento' : 'Confirmar exclusão'}
+              </button>
+              <button type="button" className="quiet-action" disabled={confirming} onClick={() => ask(null)}>Voltar</button>
+              {actionError && <p className="error" role="alert">{actionError}</p>}
             </section>}
           </>}
         </> : <>
@@ -200,7 +220,8 @@ function WeekGrid({ week, zone, events, onSelect }) {
           const time = item.allDay ? 'Dia inteiro' : localDateTime(item.startsAt, zone);
           return <button type="button" className="calendar-entry" key={item.id} onClick={() => onSelect(item.id)}>
             <span><time>{typeof time === 'string' ? time : time.date === date ? time.time : 'Em curso'}</time>
-              <strong>{item.title}</strong><small>{visibilityNames[item.visibility]}</small></span>
+              <strong>{item.title}</strong><small>{visibilityNames[item.visibility]}</small>
+              {item.status === 'CANCELLED' && <span className="calendar-entry-state calendar-cancelled">Cancelado</span>}</span>
             <img src={chevron} width="20" height="20" alt="" />
           </button>;
         })}
@@ -220,6 +241,7 @@ function EventDetails({ event, zone, members }) {
   return <dl className="calendar-details">
     <div><dt>Início</dt><dd>{label(start)}</dd></div>
     <div><dt>Fim</dt><dd>{label(end)}</dd></div>
+    {event.recurrenceFrequency && <div><dt>Recorrência</dt><dd>{recurrenceNames[event.recurrenceFrequency]}</dd></div>}
     {event.kind && <div><dt>Tipo</dt><dd>{event.kind}</dd></div>}
     {!!names.length && <div><dt>Participantes</dt><dd>{names.join(', ')}</dd></div>}
   </dl>;
@@ -233,6 +255,7 @@ function EventForm({ event, initialDay, zone, members, memberError, onRetryMembe
   const [error, setError] = useState('');
   const [visibility, setVisibility] = useState(event?.visibility ?? 'PERSONAL');
   const [participants, setParticipants] = useState(event?.participantIds ?? []);
+  const [frequency, setFrequency] = useState('');
 
   async function submit(submission) {
     submission.preventDefault();
@@ -243,6 +266,11 @@ function EventForm({ event, initialDay, zone, members, memberError, onRetryMembe
     const kind = fields.get('kind').trim();
     const data = { title, visibility, participantIds: participants };
     if (kind) data.kind = kind;
+    if (!event && frequency) {
+      const until = fields.get('until');
+      if (!until || until <= date) return setError('Informe uma data final após a primeira ocorrência.');
+      data.recurrence = { frequency, until };
+    }
     if (!event?.allDay) {
       data.startsAt = instantAt(date, fields.get('start'), zone, event?.startsAt);
       data.endsAt = instantAt(fields.get('endDate') || date, fields.get('end'), zone, event?.endsAt);
@@ -282,6 +310,13 @@ function EventForm({ event, initialDay, zone, members, memberError, onRetryMembe
               aria-pressed={visibility === value} onClick={() => setVisibility(value)}>{label}</button>)}
           </div>
         </div>
+        {!event && <div className="calendar-recurrence">
+          <label>Recorrência<select value={frequency} onChange={change => setFrequency(change.target.value)}>
+            <option value="">Não se repete</option>
+            {Object.entries(recurrenceNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+          {frequency && <label>Repetir até<input required type="date" name="until" min={date} max="9999-12-31" /></label>}
+        </div>}
         <details open={event?.kind || event?.participantIds?.length ? true : undefined}>
           <summary>Tipo e participantes · opcionais</summary>
           <label>Tipo<input name="kind" defaultValue={event?.kind} /></label>

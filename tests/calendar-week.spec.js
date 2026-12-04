@@ -29,8 +29,9 @@ for (const width of [390, 1440]) {
       expect(route.request().headers()['x-csrf-token']).toBe('test');
       const data = route.request().postDataJSON();
       expect(data).toEqual({ title: 'Aula de cerâmica', startsAt: '2026-12-06T13:00:00.000Z',
-        endsAt: '2026-12-06T14:00:00.000Z', visibility: 'PERSONAL', kind: 'Aula', participantIds: ['member'] });
-      ownEvent = { ...data, id: 'owned', createdBy: owner.userId, allDay: false };
+        endsAt: '2026-12-06T14:00:00.000Z', visibility: 'PERSONAL', kind: 'Aula', participantIds: ['member'],
+        recurrence: { frequency: 'WEEKLY', until: '2026-12-20' } });
+      ownEvent = { ...data, id: 'owned', createdBy: owner.userId, allDay: false, recurrenceFrequency: 'WEEKLY', status: 'SCHEDULED' };
       writes++;
       return route.fulfill({ status: 201, json: ownEvent });
     });
@@ -42,8 +43,11 @@ for (const width of [390, 1440]) {
       }
       expect(route.request().method()).toBe('PATCH');
       const data = route.request().postDataJSON();
-      expect(data.title).toBe('Aula de pintura');
-      expect(data.visibility).toBe('HOUSEHOLD');
+      if (data.status) expect(data).toEqual({ status: 'CANCELLED' });
+      else {
+        expect(data.title).toBe('Aula de pintura');
+        expect(data.visibility).toBe('HOUSEHOLD');
+      }
       ownEvent = { ...ownEvent, ...data };
       return route.fulfill({ json: ownEvent });
     });
@@ -64,6 +68,8 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Salvar compromisso' }).click();
     await expect(page.getByRole('alert')).toHaveText('O fim deve ser posterior ao início.');
     await page.getByLabel('Fim', { exact: true }).fill('11:00');
+    await page.getByLabel('Recorrência').selectOption('WEEKLY');
+    await page.getByLabel('Repetir até').fill('2026-12-20');
     await page.getByText('Tipo e participantes · opcionais').click();
     await page.getByLabel('Tipo', { exact: true }).fill('Aula');
     await page.getByLabel('Caio').check();
@@ -81,12 +87,18 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Compartilhado' }).click();
     await page.getByRole('button', { name: 'Salvar compromisso' }).click();
     await expect(page.getByRole('heading', { name: 'Aula de pintura' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancelar compromisso' }).click();
+    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await expect(page.getByText('Compromisso cancelado.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cancelar compromisso' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Agenda', exact: true }).last().click();
+    await page.getByRole('button', { name: /Aula de pintura.*Cancelado/ }).click();
     await page.getByRole('button', { name: 'Excluir compromisso' }).click();
     await page.getByRole('button', { name: 'Confirmar exclusão' }).click();
     await expect(page.getByText('Compromisso excluído.')).toBeVisible();
     await expect(page.getByRole('button', { name: /Aula de pintura/ })).toHaveCount(0);
     expect(weeks).toContain('2026-12-07');
     expect(weeks[0]).toBe('2026-11-30');
-    expect(writes).toBe(3);
+    expect(writes).toBe(4);
   });
 }

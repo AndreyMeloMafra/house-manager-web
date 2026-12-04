@@ -28,3 +28,13 @@ export function answerInvitation(id, action, csrfToken) {
     method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken },
   });
 }
+
+export function readSentInvitations(houseId, signal) {
+  return request('/houses/' + encodeURIComponent(houseId) + '/invitations', { signal });
+}
+
+export function resendInvitation(houseId, invitationId, csrfToken) {
+  return request('/houses/' + encodeURIComponent(houseId) + '/invitations/' + encodeURIComponent(invitationId) + '/resend', {
+    method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken },
+  });
+}

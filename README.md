@@ -44,3 +44,7 @@ A edição exige vínculo de Morador ou Morador criador e usa a versão HTTP da 
 Na porta 8081, crie uma casa descartável e abra a mesma casa em duas abas. Clique em **Excluir casa** e confira o nome e os efeitos informados. Cancele e confirme que ela continua nas duas abas. Abra a confirmação novamente e clique em **Confirmar exclusão**. A casa deve sair da lista nas duas abas e continuar ausente ao recarregar.
 
 O backend salva a audiência do evento de exclusão na mesma transação que remove a casa e seus vínculos. O dispatcher usa esse registro para avisar as sessões conectadas. Convites, compras, tarefas e manutenções ainda são jornadas futuras. As tabelas desses módulos devem referenciar a casa com exclusão em cascata.
+
+## Teste manual de reenvio
+
+Na porta 8081, abra **Moradores → Ver convites enviados**. Escolha um convite pendente ou expirado e confirme **Reenviar convite**. Confira a chegada de um novo e-mail. Na conta do destinatário, o link anterior deve estar indisponível e o novo deve mostrar a opção de aceite. Se o envio falhar, o aplicativo informa o erro e o convite anterior conserva seu estado.

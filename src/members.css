@@ -48,3 +48,42 @@
 .invite-declined-note { padding: 14px 16px; margin: 24px 0 15px; border-radius: 15px; background: #e6ede5; }
 .invite-declined-note h2 { margin: 0; font-size: 15px; }
 .invite-declined-note p { margin: 7px 0 10px; color: var(--muted); font-size: 13px; }
+
+.primary.house-secondary.member-sent-action { margin-top: 17px; }
+.frame.sent-invitations-page { padding-top: 42px; min-height: 100dvh; padding-bottom: 112px; }
+.sent-invitations-sidebar header { padding-bottom: 16px; border-bottom: 1px solid #d9ded5; font-size: 15px; }
+.sent-invitations-sidebar .brand-mark { flex-shrink: 0; }
+.sent-invitations-sidebar .member-navigation { min-height: 79px; }
+.sent-invitations-page h1 { margin-top: 9px; font-size: 29px; }
+.sent-invitations-content > .houses-intro { overflow-wrap: anywhere; font-size: 13px; }
+.sent-invitations-list { margin-top: 24px; }
+.sent-invitations-list h2 { margin: 0 0 11px; font-size: 15px; }
+.sent-invitations-list ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.sent-invitation-row { display: flex; width: 100%; min-height: 57px; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 13px; border: 1px solid #d9ded5; border-radius: 14px; background: white; color: inherit; text-align: left; font: inherit; font-size: 13px; overflow-wrap: anywhere; }
+button.sent-invitation-row { cursor: pointer; }
+button.sent-invitation-row:hover { background: #f2f7f1; }
+.sent-invitation-row small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.sent-invitation-row img { flex-shrink: 0; }
+.primary.sent-invite-new { margin-top: 15px; }
+.resend-actions { display: grid; gap: 12px; }
+.resend-actions .house-secondary.primary { margin-top: 0; }
+
+@media (min-width: 900px) {
+  .frame.sent-invitations-page { display: grid; grid-template-columns: minmax(164px, 16%) minmax(0, 1fr); max-width: none; padding: 0; }
+  .sent-invitations-sidebar { min-height: 100dvh; padding: 24px 14px; border-right: 1px solid #d9ded5; background: white; }
+  .sent-invitations-sidebar header { padding: 0; border: 0; }
+  .sent-invitations-sidebar .member-navigation { position: static; display: grid; gap: 10px; width: 100%; margin: 32px 0 0; padding: 0; border: 0; }
+  .sent-invitations-sidebar .member-navigation button { flex-direction: row; gap: 10px; padding: 10px; border-radius: 12px; font-size: 14px; }
+  .sent-invitations-sidebar .member-navigation [aria-current] { background: #e6ede5; }
+  .sent-invitations-sidebar .member-nav-mark { width: 20px; height: 20px; }
+  .sent-invitations-content { padding: clamp(30px, 3vw, 43px) clamp(32px, 4vw, 58px); }
+  .sent-invitations-page h1 { font-size: clamp(29px, 2.93vw, 42px); }
+  .sent-invitations-list ul { max-width: min(53vw, 760px); }
+  .primary.sent-invite-new { max-width: clamp(205px, 22.3vw, 320px); }
+  .resend-layout { display: grid; grid-template-columns: minmax(0, clamp(205px, 22.3vw, 320px)) minmax(0, clamp(260px, 28.7vw, 410px)); justify-content: space-between; gap: 24px; margin-top: 18px; }
+  .resend-layout .invite-declined-note { grid-column: 2; grid-row: 1; margin: 0; align-self: start; }
+  .resend-actions { grid-column: 1; grid-row: 1; align-self: start; gap: 8px; }
+  .resend-actions .primary, .primary.sent-invite-new { min-height: clamp(37px, 3.61vw, 52px); padding-block: 8px; font-size: clamp(11px, 1.05vw, 15px); }
+  .resend-layout .invite-declined-note h2 { font-size: clamp(12px, 1.1vw, 15px); }
+  .resend-layout .invite-declined-note p { font-size: clamp(11px, .96vw, 13px); }
+}

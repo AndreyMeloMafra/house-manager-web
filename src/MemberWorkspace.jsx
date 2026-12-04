@@ -12,6 +12,7 @@ import add from './assets/member-add.svg';
 import home from './assets/member-home.svg';
 import people from './assets/member-people.svg';
 import { answerInvitation, readInvitation, readMembers, sendInvitation } from './members.js';
+import { SentInvitations } from './SentInvitations.jsx';
 import './members.css';
 
 const roleNames = {
@@ -49,6 +50,11 @@ export function MemberWorkspace({ house: current, displayName, csrfToken, onBack
     });
     return () => request.abort();
   }, [current.id, onExpired, attempt]);
+
+  if (view === 'sent-list' && current.canEdit) {
+    return <SentInvitations house={current} csrfToken={csrfToken} onExpired={onExpired}
+      onBack={() => setView('list')} onHome={onBack} onCreate={() => setView('invite')} />;
+  }
 
   if (view === 'invite') {
     return <InviteForm house={current} csrfToken={csrfToken} onExpired={onExpired} onBack={() => setView('list')}
@@ -91,6 +97,8 @@ export function MemberWorkspace({ house: current, displayName, csrfToken, onBack
     {current.canEdit && <button type="button" className="primary member-invite-action" onClick={() => setView('invite')}>
       <img src={add} width="20" height="20" alt="" />Convidar morador
     </button>}
+    {current.canEdit && <button type="button" className="primary house-secondary member-sent-action"
+      onClick={() => setView('sent-list')}>Ver convites enviados</button>}
     <nav className="member-navigation" aria-label="Navegação da casa">
       <button type="button" onClick={onBack}><img src={home} width="20" height="20" alt="" />Início</button>
       <span aria-current="page"><span className="member-nav-mark"><img src={people} width="20" height="20" alt="" /></span>Moradores</span>

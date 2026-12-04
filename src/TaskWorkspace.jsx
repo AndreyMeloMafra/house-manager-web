@@ -7,8 +7,9 @@ import mark from './assets/house-header.svg';
 import people from './assets/shopping-remove-people.svg';
 import plus from './assets/shopping-plus.svg';
 import tasksIcon from './assets/task-navigation.svg';
+import { TaskCompletion, TaskCompletionReceipt } from './TaskCompletion.jsx';
 import { readMembers } from './members.js';
-import { createTask, loadTasks } from './tasks.js';
+import { completeTask, createTask, loadTasks } from './tasks.js';
 import './tasks.css';
 
 const scopes = [
@@ -39,6 +40,11 @@ function TaskDueDate({ value, today }) {
 export function TaskWorkspace({ house, displayName, csrfToken, revision, memberRevision, syncWarning,
   onHome, onHouseSelection, onShopping, onMembers, onLogout, onExpired }) {
   const [creating, setCreating] = useState(false);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [completion, setCompletion] = useState(null);
+  const [quickTaskId, setQuickTaskId] = useState(null);
+  const [quickError, setQuickError] = useState('');
+  const quickRequest = useRef(null);
   const [scope, setScope] = useState('HOUSE_PENDING');
   const [tasks, setTasks] = useState(null);
   const [timeZone, setTimeZone] = useState('America/Fortaleza');
@@ -91,16 +97,74 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
   }, [house.id, memberRevision, memberAttempt, onExpired]);
 
   const eligibleMembers = (members ?? []).filter(member => member.role !== 'VISITOR');
-  const today = new Intl.DateTimeFormat('sv-SE', {
+  const houseDate = new Intl.DateTimeFormat('sv-SE', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date());
+  });
+  const today = houseDate.format(new Date());
   const memberNames = new Map(eligibleMembers.map(member => [member.userId, member.displayName]));
 
-  return <main className={'shopping-page task-page' + (creating && house.canEdit ? ' shopping-editing task-creating' : '')}>
+  function assignees(task) {
+    const names = task.assigneeIds.map(id => memberNames.get(id)).filter(Boolean);
+    return !task.assigneeIds.length ? 'Sem responsável'
+      : names.length === task.assigneeIds.length ? formatNames.format(names) : 'Com responsáveis';
+  }
+
+  function showList() {
+    setCreating(false);
+    setSelectedTask(null);
+    setCompletion(null);
+  }
+
+  function taskChanged() {
+    taskRequest.current?.abort();
+    setAttempt(count => count + 1);
+  }
+
+  async function quickComplete(task) {
+    if (!house.canEdit || quickTaskId) return;
+    const completedOn = houseDate.format(new Date());
+    const previous = quickRequest.current;
+    const key = previous?.id === task.id && previous.version === task.version && previous.date === completedOn
+      ? previous.key : crypto.randomUUID();
+    quickRequest.current = { id: task.id, version: task.version, date: completedOn, key };
+    setQuickTaskId(task.id);
+    setQuickError('');
+    setNotice('');
+    try {
+      const result = await completeTask(house.id, task, completedOn, key, csrfToken);
+      if (result === null) {
+        onExpired();
+        return;
+      }
+      quickRequest.current = null;
+      setSelectedTask(task);
+      setCompletion(result);
+      taskChanged();
+    } catch (failure) {
+      setQuickError(failure.message);
+      if (failure.status === 409 || failure.status === 404) {
+        quickRequest.current = null;
+        taskChanged();
+      }
+    } finally {
+      setQuickTaskId(null);
+    }
+  }
+
+  function taskReopened() {
+    showList();
+    taskChanged();
+    setNotice('Conclusão desfeita.');
+  }
+
+  const pageMode = completion ? ' task-receipt-page'
+    : selectedTask ? ' shopping-editing task-completing'
+    : creating && house.canEdit ? ' shopping-editing task-creating' : '';
+  return <main className={'shopping-page task-page' + pageMode}>
     <aside className="shopping-sidebar">
       <div className="shopping-desktop-brand"><span className="brand-mark"><img src={mark} alt="" /></span>house manager</div>
       <div className="shopping-identity"><span className="brand-mark"><img src={mark} alt="" /></span>
-        <div><strong>{house.name}</strong><small>Organização da casa</small></div>
+        <div><strong>{house.name}</strong><small>{completion ? 'House Manager' : 'Organização da casa'}</small></div>
         <button className="shopping-avatar" type="button" aria-label="Sair" onClick={onLogout}>{initials}</button>
       </div>
       <button type="button" className="task-house-selection" onClick={onHouseSelection}>
@@ -109,13 +173,22 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
       <nav className="shopping-nav" aria-label="Seções da casa">
         <button type="button" onClick={onHome}><img src={home} width="20" height="20" alt="" />Início</button>
         <button type="button" onClick={onShopping}><img src={bag} width="20" height="20" alt="" />Compras</button>
-        <button type="button" aria-current="page" onClick={() => setCreating(false)}><img src={tasksIcon} width="20" height="20" alt="" />Tarefas</button>
+        <button type="button" aria-current="page" onClick={showList}><img src={tasksIcon} width="20" height="20" alt="" />Tarefas</button>
         <button type="button" onClick={onMembers}><img src={people} width="20" height="20" alt="" />Moradores</button>
       </nav>
       <button className="shopping-account" type="button" onClick={onLogout} aria-label="Sair"><span>{initials}</span>{displayName.split(' ')[0]}</button>
     </aside>
     <div className="shopping-content">
-      {creating && house.canEdit ? <TaskForm house={house} csrfToken={csrfToken} members={eligibleMembers}
+      {completion ? <TaskCompletionReceipt house={house} csrfToken={csrfToken} task={selectedTask} completion={completion}
+        author={memberNames.get(completion.completedBy) || displayName} canComplete={house.canEdit}
+        onBack={showList} onReopened={taskReopened} onExpired={onExpired} /> : selectedTask ? (
+        <TaskCompletion key={selectedTask.id} house={house} csrfToken={csrfToken} task={selectedTask} today={today}
+          assignees={assignees(selectedTask)} canComplete={house.canEdit} onBack={showList}
+          onExpired={onExpired} onReopened={taskReopened} onCompleted={result => {
+            setCompletion(result);
+            taskChanged();
+          }} />
+      ) : creating && house.canEdit ? <TaskForm house={house} csrfToken={csrfToken} members={eligibleMembers}
         loadingMembers={members === null && !memberError} memberError={memberError}
         onRetryMembers={() => setMemberAttempt(count => count + 1)} onExpired={onExpired}
         onCancel={() => setCreating(false)} onSaved={() => {
@@ -141,6 +214,7 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
         </div>
         {notice && <p className="house-notice" role="status">{notice}</p>}
         {syncWarning && <p className="error" role="status">{syncWarning}</p>}
+        {quickError && <p className="error" role="alert">{quickError}</p>}
         {taskError && <>
           <p className="error" role="alert">{taskError}</p>
           <button type="button" className="quiet-action" onClick={() => setAttempt(count => count + 1)}>Tentar novamente</button>
@@ -150,22 +224,29 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
           <p className="shopping-intro task-empty" role="status">{emptyMessages[scope]}</p>
         ) : <section className="shopping-group task-list" aria-label={scopes.find(([value]) => value === scope)[1]}>
           <ul>{tasks.map(task => {
-            const names = task.assigneeIds.map(id => memberNames.get(id)).filter(Boolean);
-            const assignees = !task.assigneeIds.length ? 'Sem responsável'
-              : names.length === task.assigneeIds.length ? formatNames.format(names) : 'Com responsáveis';
-            return <li key={task.id}>
-              <span className="shopping-status-marker" role="img" aria-label="Em aberto" />
+            return <li key={task.id} className="task-list-row">
+              {house.canEdit ? (
+                <button type="button" className="shopping-status-control task-quick-complete"
+                  aria-label={'Concluir ' + task.title + ' hoje'} aria-busy={quickTaskId === task.id}
+                  disabled={quickTaskId !== null} onClick={() => void quickComplete(task)}>
+                  <span role="img" aria-label="Em aberto" />
+                </button>
+              ) : <span className="shopping-status-marker" role="img" aria-label="Em aberto" />}
               <div className="shopping-item-text">
-                <strong>{task.title}</strong>
+                <button type="button" className="shopping-item-name task-open" disabled={quickTaskId !== null} onClick={() => {
+                  setNotice('');
+                  setQuickError('');
+                  setSelectedTask(task);
+                }}>{task.title}</button>
                 <small><TaskDueDate value={task.nextDueOn} today={today} /> · {[
-                  assignees, task.room, task.repeatEveryDays ? 'A cada ' + task.repeatEveryDays + (task.repeatEveryDays === 1 ? ' dia' : ' dias') : null]
+                  assignees(task), task.room, task.repeatEveryDays ? 'A cada ' + task.repeatEveryDays + (task.repeatEveryDays === 1 ? ' dia' : ' dias') : null]
                   .filter(Boolean).join(' · ')}</small>
                 {task.description && <small>{task.description}</small>}
               </div>
             </li>;
           })}</ul>
         </section>}
-        {house.canEdit && <button className="primary shopping-add" type="button" onClick={() => {
+        {house.canEdit && <button className="primary shopping-add" type="button" disabled={quickTaskId !== null} onClick={() => {
           setNotice('');
           setCreating(true);
         }}><img src={plus} width="20" height="20" alt="" />Criar tarefa</button>}

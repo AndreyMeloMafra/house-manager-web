@@ -22,3 +22,22 @@ export async function createTask(houseId, data, csrfToken) {
   });
   return response ? response.json() : null;
 }
+
+export async function completeTask(houseId, task, completedOn, key, csrfToken) {
+  const response = await request(taskPath(houseId) + '/' + encodeURIComponent(task.id) + '/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken,
+      'Idempotency-Key': key, 'If-Match': '"' + task.version + '"',
+    },
+    body: JSON.stringify({ completedOn }),
+  });
+  return response ? response.json() : null;
+}
+
+export async function reopenTask(houseId, taskId, completionId, csrfToken) {
+  const path = taskPath(houseId) + '/' + encodeURIComponent(taskId)
+    + '/completions/' + encodeURIComponent(completionId) + '/reopen';
+  const response = await request(path, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } });
+  return response ? response.json() : null;
+}

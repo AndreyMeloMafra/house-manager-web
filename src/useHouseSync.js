@@ -80,7 +80,7 @@ export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable
           if (['shopping.item.created', 'shopping.item.updated', 'shopping.item.replenished', 'shopping.item.deleted'].includes(event.eventType)) {
             invalidateShopping();
           }
-          if (event.eventType === 'task.created') invalidateTasks();
+          if (event.eventType === 'task.created' || event.eventType === 'task.updated') invalidateTasks();
           if (event.eventType === 'house.updated' || event.eventType === 'house.member.role_changed') void refresh();
         }
       };

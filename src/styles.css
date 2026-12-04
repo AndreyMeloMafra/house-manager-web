@@ -1,0 +1,92 @@
+:root {
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  color: #182e29;
+  background: #f7f5ef;
+  font-synthesis: none;
+  --green: #153d33;
+  --muted: #596960;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.frame { max-width: 520px; margin: auto; padding: 56px 24px 48px; }
+.brand { display: flex; align-items: center; gap: 11px; font-size: 18px; font-weight: 700; }
+.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 11px; background: var(--green); }
+.illustration { position: relative; height: 232px; margin-top: 24px; overflow: hidden; border-radius: 24px; background: var(--green); }
+.illustration > * { position: absolute; }
+.orbit { inset: 25px 7% 25px; border: 1px solid #45705d; border-radius: 100px; }
+.sun { left: calc(50% - 22px); top: 31px; width: 86px; height: 86px; border-radius: 50%; background: #e5ef9a; }
+.hill { left: calc(50% - 98px); top: 86px; width: 143px; height: 113px; border-radius: 56px; background: #90ab80; }
+.garden { left: calc(50% - 29px); top: 99px; width: 112px; height: 99px; border-radius: 48px; background: #c7d5a4; }
+.peach { left: calc(50% + 3px); top: 137px; width: 75px; height: 63px; border-radius: 30px; background: #f0a68b; }
+.cutout { left: calc(50% - 82px); top: 150px; width: 49px; height: 50px; border-radius: 23px; background: var(--green); }
+.horizon { height: 1px; top: 200px; left: 15%; right: 15%; background: #6d8d76; }
+.illustration img { top: 39px; left: 28px; }
+.intro { margin-top: 42px; }
+.intro p, h1 { margin: 0; }
+.intro .eyebrow { text-transform: uppercase; font-size: 12px; font-weight: 700; color: #235a48; }
+h1 { margin-top: 17px; font-size: clamp(30px, 9vw, 36px); line-height: 1.25; overflow-wrap: anywhere; }
+.intro p:last-child { margin-top: 13px; max-width: 330px; color: var(--muted); font-size: 17px; line-height: 1.25; }
+.actions { margin-top: 70px; }
+.primary, .loading { position: relative; display: flex; align-items: center; justify-content: center; min-height: 52px; margin: 0; }
+.primary { width: 100%; padding: 12px 36px; border: 0; border-radius: 14px; background: var(--green); color: white; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.primary:hover:not(:disabled) { background: #235a48; }
+.primary:focus-visible { outline: 3px solid #45705d; outline-offset: 4px; }
+.primary:disabled { opacity: .72; cursor: wait; }
+.primary img { position: absolute; left: 17px; }
+.security { display: flex; gap: 8px; align-items: center; margin: 24px 0 0; color: var(--muted); font-size: 12px; }
+.error { color: #892c25; font-size: 14px; }
+.loading { color: var(--muted); font-size: 14px; }
+
+.houses-header, .house-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 650;
+}
+.quiet-action {
+  background: transparent;
+  border: 0;
+  color: #235a48;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.house-notice { color: #235a48; }
+.house-section { margin-top: 36px; }
+.house-section h2 { overflow-wrap: anywhere; }
+.house-section .primary { margin-top: 24px; }
+.house-list { padding: 0; list-style: none; display: grid; gap: 10px; }
+.house-list button, .house-form-header button {
+  background: white;
+  border: 1px solid #d9ded5;
+  border-radius: 13px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.house-list button { padding: 12px; width: 100%; text-align: left; }
+.house-form-page { padding-top: 54px; }
+.house-form-header { justify-content: flex-start; gap: 12px; }
+.house-form-header button { width: 42px; height: 42px; display: grid; place-items: center; }
+.house-form-page h1 { font-size: 31px; margin-top: 19px; }
+.house-form-page > p { margin: 7px 0 0; color: var(--muted); font-size: 14px; }
+.house-form { margin-top: 49px; display: grid; gap: 21px; }
+.house-form label { display: grid; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; }
+.house-form input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 1px solid #d9ded5;
+  border-radius: 12px;
+  color: inherit;
+  background: white;
+  font: 400 14px 'Inter Variable', system-ui, sans-serif;
+}
+.house-form input:focus-visible { outline: 1px solid #235a48; outline-offset: 0; border-color: #235a48; }
+.house-form input[aria-invalid="true"] { border-color: #892c25; }
+.house-form input::placeholder { color: var(--muted); }
+.house-form > .error { margin: -12px 0 0; }
+.house-address-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.12fr); gap: 14px; }
+.house-form-actions { margin-top: 70px; }

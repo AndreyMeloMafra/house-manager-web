@@ -10,23 +10,32 @@ import './finance.css';
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const amountInput = new Intl.NumberFormat('pt-BR', { useGrouping: false, minimumFractionDigits: 2 });
 
-async function requestExpense(houseId, { signal, csrfToken, expenseId, data } = {}) {
-  const path = '/api/v1/houses/' + encodeURIComponent(houseId) + '/finance/expenses';
-  const response = await fetch(expenseId ? path + '/' + encodeURIComponent(expenseId) : path, data ? {
-    method: expenseId ? 'PATCH' : 'POST', signal,
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-    body: JSON.stringify(data),
-  } : { signal });
+const dates = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'short' });
+const dateLabel = value => dates.format(new Date(value + 'T00:00:00Z'));
+const statusLabel = { NO_DUE_DATE: 'Pendente', DUE: 'Pendente', OVERDUE: 'Vencida', PAID: 'Paga' };
+
+async function requestExpense(houseId, { signal, csrfToken, expenseId, data, payment } = {}) {
+  const base = '/api/v1/houses/' + encodeURIComponent(houseId) + '/finance/expenses';
+  const path = expenseId ? base + '/' + encodeURIComponent(expenseId) + (payment ? '/payment' : '') : base;
+  const method = payment || (data ? (expenseId ? 'PATCH' : 'POST') : 'GET');
+  const response = await fetch(path, {
+    method, signal,
+    headers: csrfToken ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken } : undefined,
+    body: data ? JSON.stringify(data) : undefined,
+  });
   if (response.status === 401) return null;
-  if (response.ok) return response.json();
-  const problem = await response.json().catch(() => null);
-  throw new Error(problem?.detail || 'Não foi possível acessar as despesas.');
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body) throw new Error(body?.detail || 'Não foi possível acessar as despesas.');
+  return method === 'GET' ? { items: body, timeZone: response.headers.get('X-House-Time-Zone') || 'America/Fortaleza' } : body;
 }
 
 export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
   const [expenses, setExpenses] = useState(null);
   const [members, setMembers] = useState(null);
   const [form, setForm] = useState(null);
+  const [activeId, setActiveId] = useState(null);
+  const [paymentView, setPaymentView] = useState(null);
+  const [timeZone, setTimeZone] = useState('America/Fortaleza');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -38,7 +47,8 @@ export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, o
         if (controller.signal.aborted) return;
         if (items === null || people === null) onExpired();
         else {
-          setExpenses(items);
+          setExpenses(items.items);
+          setTimeZone(items.timeZone);
           setMembers(people.filter(person => person.role === 'RESIDENT' || person.role === 'CREATOR_RESIDENT'));
           setError('');
         }
@@ -53,6 +63,35 @@ export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, o
   }, [house.id, memberRevision, revision, attempt, onExpired]);
 
   const names = new Map(members?.map(person => [person.userId, person.displayName]));
+  const active = expenses?.find(expense => expense.id === activeId);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const month = today.slice(0, 7);
+  const monthExpenses = expenses?.filter(expense => expense.dueOn?.startsWith(month)) ?? [];
+
+  function showList() {
+    setForm(null);
+    setActiveId(null);
+    setPaymentView(null);
+  }
+
+  function receiveExpense(expense) {
+    setExpenses(items => items?.some(item => item.id === expense.id)
+      ? items.map(item => item.id === expense.id ? expense : item) : [expense, ...(items ?? [])]);
+    setAttempt(value => value + 1);
+  }
+
+  async function changePayment(method, date) {
+    const expense = await requestExpense(house.id, { expenseId: active.id, csrfToken, payment: method,
+      data: date ? { paidOn: date } : undefined });
+    if (!expense) {
+      onExpired();
+      return;
+    }
+    receiveExpense(expense);
+    setPaymentView(method === 'PUT' ? 'receipt' : null);
+    if (method === 'DELETE') setNotice('Marcação de pagamento desfeita.');
+  }
+
   return <main className="shopping-page shopping-removing finance-page">
     <aside className="shopping-sidebar">
       <div className="shopping-identity">
@@ -67,11 +106,11 @@ export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, o
         <button type="button" onClick={onShopping}><img src={bag} width="20" height="20" alt="" />Compras</button>
         <button type="button" onClick={onTasks}><img src={taskIcon} width="20" height="20" alt="" />Tarefas</button>
         <button className="finance-desktop-nav" type="button" onClick={onMembers}><img src={people} width="20" height="20" alt="" />Moradores</button>
-        <button type="button" aria-current="page" onClick={() => setForm(null)}><img src={home} width="20" height="20" alt="" />Financeiro</button>
+        <button type="button" aria-current="page" onClick={showList}><img src={home} width="20" height="20" alt="" />Financeiro</button>
       </nav>
     </aside>
     <div className="shopping-content">
-      <p className="shopping-remove-section">{form ? <button type="button" onClick={() => setForm(null)}>Financeiro</button> : 'Financeiro'}</p>
+      <p className="shopping-remove-section">{form || active ? <button type="button" onClick={showList}>Financeiro</button> : 'Financeiro'}</p>
       {error ? <>
         <p className="error" role="alert">{error}</p>
         <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
@@ -79,26 +118,37 @@ export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, o
         save={async data => {
           const expense = await requestExpense(house.id, { data, csrfToken, expenseId: form.expense?.id });
           if (!expense) return onExpired();
-          setExpenses(items => items?.some(item => item.id === expense.id) ? items.map(item => item.id === expense.id ? expense : item) : [expense, ...(items ?? [])]);
+          receiveExpense(expense);
           setForm(null);
           setNotice('Despesa salva.');
-          setAttempt(value => value + 1);
-        }} /> : <>
+        }} /> : active ? paymentView === 'register' ? (
+          <PaymentForm expense={active} today={today} onCancel={() => setPaymentView(null)}
+            onSave={date => changePayment('PUT', date)} />
+        ) : <ExpenseDetail key={active.id + '-' + paymentView} expense={active} responsible={names.get(active.responsibleId)}
+          receipt={paymentView === 'receipt' && Boolean(active.paidOn)} notice={notice} onBack={showList}
+          onPay={() => { setNotice(''); setPaymentView('register'); }}
+          onEdit={() => setForm({ expense: active })} onUndo={() => changePayment('DELETE')} /> : <>
         <h1>Financeiro</h1>
         <p className="shopping-intro">Lançamentos da {house.name}.</p>
         {notice && <p className="house-notice" role="status">{notice}</p>}
         {expenses === null ? <p role="status">Carregando despesas…</p> : <>
+          <div className="finance-payment-counts" aria-label="Situação dos lançamentos com vencimento no mês atual">
+            {[['DUE', 'Pendentes'], ['OVERDUE', 'Vencidas'], ['PAID', 'Pagas']].map(([status, label]) => <div key={status}>
+              <span>{label}</span><strong>{monthExpenses.filter(expense => expense.dueStatus === status).length}</strong>
+            </div>)}
+          </div>
           <section className="shopping-group finance-expenses" aria-labelledby="finance-expenses-title">
             <h2 id="finance-expenses-title">Lançamentos da casa</h2>
             {expenses.length ? <ul>{expenses.map(expense => <li key={expense.id}>
               <div className="shopping-item-text">
                 <button type="button" className="shopping-item-name" onClick={() => {
                   setNotice('');
-                  setForm({ expense });
+                  setActiveId(expense.id);
                 }}>{expense.description}</button>
                 <small>{[expense.shared ? 'Compartilhada' : 'Individual',
                   names.get(expense.responsibleId) ?? 'Responsável sem vínculo ativo', money.format(expense.amountMinor / 100),
-                  expense.dueOn ? null : 'Sem vencimento'].filter(Boolean).join(' · ')}</small>
+                  expense.dueOn ? 'Vencimento em ' + dateLabel(expense.dueOn) : 'Sem vencimento'].filter(Boolean).join(' · ')}</small>
+                <small className="finance-expense-status" data-status={expense.dueStatus}>{statusLabel[expense.dueStatus]}</small>
               </div>
             </li>)}</ul> : <p>Nenhuma despesa registrada.</p>}
           </section>
@@ -110,6 +160,86 @@ export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, o
       </>}
     </div>
   </main>;
+}
+
+function PaymentForm({ expense, today, onSave, onCancel }) {
+  const [date, setDate] = useState(today);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onSave(date);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="finance-payment-view">
+    <h1>Marcar como paga</h1>
+    <p className="shopping-intro">{expense.description} · {money.format(expense.amountMinor / 100)}</p>
+    <form className="finance-form finance-payment-grid" onSubmit={submit}>
+      <div className="finance-payment-actions">
+        <label>Data de pagamento<input type="date" value={date} min="0001-01-01" max="9999-12-31"
+          required disabled={busy} onChange={event => setDate(event.target.value)} /></label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="submit" className="primary" disabled={busy}>{busy ? 'Confirmando…' : 'Confirmar pagamento'}</button>
+        <button type="button" className="shopping-remove-action" disabled={busy} onClick={onCancel}>Cancelar</button>
+      </div>
+      <aside className="shopping-remove-warning">
+        <strong>Confira a data</strong>
+        <p>A data inicial é hoje no fuso da casa. Você pode alterá-la antes de salvar.</p>
+      </aside>
+    </form>
+  </div>;
+}
+
+function ExpenseDetail({ expense, responsible, receipt, notice, onBack, onPay, onEdit, onUndo }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const type = expense.shared ? 'Despesa compartilhada' : 'Despesa individual';
+  const who = responsible ?? 'Sem vínculo ativo';
+
+  async function undo() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onUndo();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="finance-payment-view">
+    <h1>{receipt ? 'Pagamento registrado' : expense.description}</h1>
+    <p className="shopping-intro">{receipt ? expense.description + ' · pago em ' + dateLabel(expense.paidOn)
+      : type + ' · ' + money.format(expense.amountMinor / 100)}</p>
+    {notice && <p className="house-notice" role="status">{notice}</p>}
+    <div className="finance-payment-grid">
+      <div className="finance-payment-actions">
+        {error && <p className="error" role="alert">{error}</p>}
+        {expense.paidOn ? <button type="button" className="shopping-remove-action" disabled={busy} onClick={undo}>
+          {busy ? 'Desfazendo…' : 'Desfazer marcação'}
+        </button> : <button type="button" className="primary" onClick={onPay}>Marcar como paga</button>}
+        {receipt ? <button type="button" className="primary" disabled={busy} onClick={onBack}>Voltar ao Financeiro</button>
+          : <button type="button" className="shopping-remove-action" disabled={busy} onClick={onEdit}>Editar despesa</button>}
+      </div>
+      <aside className="shopping-remove-warning">
+        <strong>Situação: {statusLabel[expense.dueStatus]}</strong>
+        <p>{receipt ? type : expense.dueOn ? 'Vencimento em ' + dateLabel(expense.dueOn) : 'Sem vencimento'} · responsável: {who}</p>
+        {expense.paidOn && !receipt && <p>Pago em {dateLabel(expense.paidOn)}</p>}
+      </aside>
+    </div>
+  </div>;
 }
 
 function cents(input) {

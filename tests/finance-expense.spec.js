@@ -45,9 +45,10 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Salvar despesa' }).click();
     await expect(page.getByText('Despesa salva.')).toBeVisible();
     await page.getByRole('button', { name: 'Energia' }).click();
+    await page.getByRole('button', { name: 'Editar despesa' }).click();
     await page.getByLabel('Vencimento · opcional').fill('');
     await page.getByText('Individual', { exact: true }).click();
     await page.getByRole('button', { name: 'Salvar despesa' }).click();
-    await expect(page.getByText(/Individual · Lia.*Sem vencimento/)).toBeVisible();
+    await expect(page.getByText(/Sem vencimento · responsável: Lia/)).toBeVisible();
   });
 }

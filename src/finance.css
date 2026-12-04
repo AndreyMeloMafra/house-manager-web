@@ -17,3 +17,21 @@
   .finance-save { width: min(320px, 100%); }
   .finance-actions { grid-template-columns: minmax(0, 320px) auto; justify-content: start; }
 }
+
+.finance-expense-status { font-weight: 650; }
+.finance-expense-status[data-status=OVERDUE] { color: #892c25; }
+.finance-expense-status[data-status=PAID] { color: #235a48; }
+.finance-payment-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 760px; }
+.finance-payment-counts div { border: 1px solid #d9ded5; background: white; border-radius: 14px; padding: 12px; font-size: 13px; }
+.finance-payment-counts strong { display: block; font-size: 22px; margin-top: 4px; }
+.finance-payment-grid { display: grid; gap: 12px; }
+.finance-payment-view .finance-form { max-width: none; }
+.finance-payment-actions { display: contents; }
+.finance-payment-grid .shopping-remove-warning { order: -1; }
+.finance-payment-actions label { order: -2; }
+.finance-payment-actions .shopping-remove-action { min-height: 52px; border-radius: 14px; font-size: 15px; }
+@media (min-width: 780px) {
+  .finance-payment-grid { grid-template-columns: minmax(0, 320px) minmax(0, 412px); justify-content: space-between; align-items: start; }
+  .finance-payment-actions { display: grid; gap: 12px; grid-column: 1; grid-row: 1; }
+  .finance-payment-grid .shopping-remove-warning { grid-column: 2; grid-row: 1; }
+}

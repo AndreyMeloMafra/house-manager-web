@@ -108,6 +108,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
   if (viewingShopping && active) {
     return <ShoppingWorkspace key={active.id} house={active} displayName={displayName} csrfToken={csrfToken}
       revision={shoppingRevision} syncWarning={syncWarning} onBack={() => setViewingShopping(false)}
+      onHouseSelection={() => selectHouse(null)}
       onMembers={() => {
         setViewingShopping(false);
         setViewingMembers(true);

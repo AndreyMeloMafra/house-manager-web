@@ -76,7 +76,7 @@ export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable
           if (event.eventType === 'house.member.role_changed' || event.eventType === 'house.member.removed') {
             invalidateMembers();
           }
-          if (['shopping.item.created', 'shopping.item.updated', 'shopping.item.replenished'].includes(event.eventType)) {
+          if (['shopping.item.created', 'shopping.item.updated', 'shopping.item.replenished', 'shopping.item.deleted'].includes(event.eventType)) {
             invalidateShopping();
           }
           if (event.eventType === 'house.updated' || event.eventType === 'house.member.role_changed') void refresh();

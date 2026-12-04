@@ -40,3 +40,14 @@ export async function updateShoppingItem(houseId, item, data, csrfToken) {
     : 'Não foi possível salvar as alterações.';
   throw Object.assign(new Error(problem?.detail || fallback), { status: response.status });
 }
+
+export async function deleteShoppingItem(houseId, item, csrfToken) {
+  const response = await fetch(path(houseId) + '/' + encodeURIComponent(item.id), {
+    method: 'DELETE',
+    headers: { 'X-CSRF-TOKEN': csrfToken, 'If-Match': '"' + item.version + '"' },
+  });
+  if (response.status === 401) return false;
+  if (response.status === 204) return true;
+  const problem = await response.json().catch(() => null);
+  throw Object.assign(new Error(problem?.detail || 'Não foi possível remover o item.'), { status: response.status });
+}

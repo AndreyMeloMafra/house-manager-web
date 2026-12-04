@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import back from './assets/back.svg';
 import home from './assets/member-home.svg';
 import mark from './assets/house-header.svg';
@@ -6,11 +6,19 @@ import people from './assets/member-people.svg';
 import plus from './assets/shopping-plus.svg';
 import bag from './assets/shopping-bag.svg';
 import check from './assets/shopping-check.svg';
-import { addShoppingItem, loadShopping, updateShoppingItem } from './shopping.js';
+import removalMark from './assets/shopping-remove-mark.svg';
+import removalHome from './assets/shopping-remove-home.svg';
+import removalBag from './assets/shopping-remove-bag.svg';
+import removalPeople from './assets/shopping-remove-people.svg';
+import { addShoppingItem, deleteShoppingItem, loadShopping, updateShoppingItem } from './shopping.js';
 import './shopping.css';
 
-export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onBack, onMembers, onLogout, onExpired }) {
+export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onBack, onHouseSelection, onMembers, onLogout, onExpired }) {
   const [editing, setEditing] = useState(null);
+  const [removal, setRemoval] = useState(null);
+  const [selectingRemoval, setSelectingRemoval] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removalError, setRemovalError] = useState('');
   const [savingItem, setSavingItem] = useState(null);
   const [writeError, setWriteError] = useState('');
   const [status, setStatus] = useState('TO_BUY');
@@ -19,10 +27,14 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
+  const listRequest = useRef(null);
+  const removalAction = useRef(null);
+  const restoreRemovalFocus = useRef(false);
   const initials = displayName.trim().split(/\s+/).slice(0, 2).map(name => name[0]).join('').toUpperCase();
 
   useEffect(() => {
     const controller = new AbortController();
+    listRequest.current = controller;
     loadShopping(house.id, controller.signal).then(result => {
       if (controller.signal.aborted) return;
       if (result === null) onExpired();
@@ -57,6 +69,7 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
 
   function selectStatus(next) {
     setStatus(next);
+    setSelectingRemoval(false);
     setNotice('');
   }
 
@@ -88,22 +101,81 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
     }
   }
 
-  return <main className={'shopping-page' + (editing && house.canEdit ? ' shopping-editing' : '')}>
+  const confirmation = house.canEdit && removal;
+
+  useEffect(() => {
+    if (!confirmation && restoreRemovalFocus.current) {
+      removalAction.current?.focus();
+      restoreRemovalFocus.current = false;
+    }
+  }, [confirmation]);
+
+  function cancelRemoval() {
+    restoreRemovalFocus.current = true;
+    setRemoval(null);
+  }
+
+  function chooseRemoval(item) {
+    setSelectingRemoval(false);
+    setRemovalError('');
+    setRemoval(item);
+  }
+
+  async function confirmRemoval() {
+    if (!confirmation || removing) return;
+    setRemoving(true);
+    setRemovalError('');
+    try {
+      if (!await deleteShoppingItem(house.id, removal, csrfToken)) {
+        onExpired();
+        return;
+      }
+      listRequest.current?.abort();
+      setItems(current => current?.filter(item => item.id !== removal.id) ?? null);
+      setRemoval(null);
+      setNotice('Item removido da lista.');
+      setAttempt(value => value + 1);
+    } catch (failure) {
+      if (failure.status === 412 || failure.status === 404) {
+        listRequest.current?.abort();
+        setRemoval(null);
+        setItems(null);
+        setWriteError(failure.status === 412
+          ? 'O item mudou em outra sessão. Selecione a versão atual para confirmar novamente.'
+          : 'O item está indisponível. A lista será atualizada.');
+        setAttempt(value => value + 1);
+      } else {
+        setRemovalError(failure.message);
+      }
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  return <main className={'shopping-page' + (confirmation ? ' shopping-removing' : editing && house.canEdit ? ' shopping-editing' : '')}>
     <aside className="shopping-sidebar">
       <div className="shopping-desktop-brand"><span className="brand-mark"><img src={mark} alt="" /></span>house manager</div>
-      <div className="shopping-identity"><span className="brand-mark"><img src={mark} alt="" /></span>
-        <div><strong>{house.name}</strong><small>Organização da casa</small></div>
+      <div className="shopping-identity"><span className="brand-mark"><img src={confirmation ? removalMark : mark} alt="" /></span>
+<div><strong>{house.name}</strong><small>{confirmation ? 'House Manager' : 'Organização da casa'}</small></div>
         <button className="shopping-avatar" type="button" aria-label="Sair" onClick={onLogout}>{initials}</button>
       </div>
+      {confirmation && <button className="shopping-switch-house" type="button" disabled={removing} onClick={onHouseSelection}>
+        <img src={removalHome} width="20" height="20" alt="" />Trocar de casa
+      </button>}
       <nav className="shopping-nav" aria-label="Seções da casa">
-        <button type="button" onClick={onBack}><img src={home} alt="" />Início</button>
-        <button type="button" aria-current="page" onClick={() => setEditing(null)}><img src={bag} alt="" />Compras</button>
-        <button type="button" onClick={onMembers}><img src={people} alt="" />Moradores</button>
+        <button type="button" disabled={removing} onClick={onBack}><img src={confirmation ? removalHome : home} alt="" />Início</button>
+        <button type="button" aria-current="page" disabled={removing} onClick={() => {
+          setEditing(null);
+          setRemoval(null);
+          setSelectingRemoval(false);
+        }}><img src={confirmation ? removalBag : bag} alt="" />Compras</button>
+        <button type="button" disabled={removing} onClick={onMembers}><img src={confirmation ? removalPeople : people} alt="" />Moradores</button>
       </nav>
       <button className="shopping-account" type="button" onClick={onLogout} aria-label="Sair"><span>{initials}</span>{displayName.split(' ')[0]}</button>
     </aside>
     <div className="shopping-content">
-      {editing && house.canEdit ? <ShoppingForm initial={editing.item} houseId={house.id} csrfToken={csrfToken} onExpired={onExpired}
+      {confirmation ? <ShoppingRemoval item={confirmation} busy={removing} error={removalError}
+        onCancel={cancelRemoval} onConfirm={confirmRemoval} /> : editing && house.canEdit ? <ShoppingForm initial={editing.item} houseId={house.id} csrfToken={csrfToken} onExpired={onExpired}
         onCancel={() => setEditing(null)} onConflict={() => setAttempt(value => value + 1)} onSaved={item => {
           applyItem(item);
           setStatus(item.status);
@@ -122,6 +194,7 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
           </button>
         </div>
         {notice && <p className="house-notice" role="status">{notice}</p>}
+        {selectingRemoval && <p className="house-notice" role="status">Selecione o item que deseja remover.</p>}
         {writeError && <p className="error" role="alert">{writeError}</p>}
         {syncWarning && <p className="error">{syncWarning}</p>}
         {error && <><p className="error" role="alert">{error}</p>
@@ -138,12 +211,12 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
                 const icon = done ? <img src={check} width="17" height="17" alt="" /> : null;
                 return <li key={item.id}>
                   {house.canEdit ? <button type="button" className="shopping-status-control"
-                    aria-label={action} disabled={savingItem !== null}
+                    aria-label={action} disabled={savingItem !== null || selectingRemoval}
                     onClick={() => void changeStatus(item)}><span data-purchased={done}>{icon}</span></button>
                     : <span className="shopping-status-marker" data-purchased={done} aria-hidden="true">{icon}</span>}
                   <div className="shopping-item-text">
-                    {house.canEdit ? <button className="shopping-item-name" type="button" aria-label={'Editar ' + item.name}
-                      disabled={savingItem !== null} onClick={() => setEditing({ item })}>{item.name}</button> : <strong>{item.name}</strong>}
+                    {house.canEdit ? <button className="shopping-item-name" type="button" aria-label={(selectingRemoval ? 'Remover ' : 'Editar ') + item.name}
+                      disabled={savingItem !== null} onClick={() => selectingRemoval ? chooseRemoval(item) : setEditing({ item })}>{item.name}</button> : <strong>{item.name}</strong>}
                     <small>
                       {item.replenishesAt && dateFormat && <>
                         Volta em <time dateTime={item.replenishesAt}>{dateFormat.format(new Date(item.replenishesAt))}</time>{' · '}
@@ -162,12 +235,45 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
           <strong>Reposição automática</strong>
           <p>Ao vencer o prazo, o item volta para A comprar.</p>
         </aside>}
+        {house.canEdit && (visibleItems?.length > 0 || selectingRemoval) && <button type="button" ref={removalAction}
+          className="shopping-remove-action" disabled={savingItem !== null} onClick={() => {
+            setNotice('');
+            setWriteError('');
+            if (!selectingRemoval && visibleItems?.length === 1) chooseRemoval(visibleItems[0]);
+            else setSelectingRemoval(current => !current);
+          }}>{selectingRemoval ? 'Cancelar seleção' : 'Remover item'}</button>}
         {house.canEdit && <button type="button" className="primary shopping-add" onClick={() => setEditing({ mode: 'create' })}>
           <img src={plus} alt="" />Adicionar item
         </button>}
       </>}
     </div>
   </main>;
+}
+
+function ShoppingRemoval({ item, busy, error, onCancel, onConfirm }) {
+  const title = useRef(null);
+  useEffect(() => title.current.focus(), []);
+
+  return <section className="shopping-remove-screen" aria-labelledby="shopping-remove-title" onKeyDown={event => {
+    if (event.key === 'Escape' && !busy) onCancel();
+  }}>
+    <p className="shopping-remove-section">Compras</p>
+    <h1 id="shopping-remove-title" ref={title} tabIndex={-1}>Remover {item.name}?</h1>
+    <p className="shopping-intro">Confirme para retirar o item da lista.</p>
+    <div className="shopping-remove-layout">
+      {item.replenishesAt && <aside className="shopping-remove-warning">
+        <strong>A reposição também será cancelada</strong>
+        <p>O item não voltará para A comprar na data prevista.</p>
+      </aside>}
+      <div className="shopping-remove-actions">
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="button" className="primary" disabled={busy} onClick={onConfirm}>
+          {busy ? 'Removendo…' : 'Remover item'}
+        </button>
+        <button type="button" className="shopping-remove-action" disabled={busy} onClick={onCancel}>Cancelar</button>
+      </div>
+    </div>
+  </section>;
 }
 
 function ShoppingForm({ initial, houseId, csrfToken, onCancel, onExpired, onSaved, onConflict }) {

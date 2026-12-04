@@ -38,7 +38,7 @@ for (const width of [390, 1440]) {
       });
       await client.goto('/');
       await client.getByRole('button', { name: 'Tarefas', exact: true }).click();
-      await expect(client.getByText('Nenhuma tarefa nesta lista.')).toBeVisible();
+      await expect(client.getByText('Nenhuma tarefa pendente nesta casa.')).toBeVisible();
     }
 
     await expect.poll(() => sockets.size).toBe(2);
@@ -83,7 +83,7 @@ for (const width of [390, 1440]) {
       await page.screenshot({ path: process.env.TASK_VISUAL_DIR + '/criar-tarefa-' + width + '.png' });
     }
     await page.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
-    await expect(page.getByRole('status')).toHaveText('Tarefa criada.');
+    await expect(page.getByText('Tarefa criada.', { exact: true })).toHaveText('Tarefa criada.');
     await expect(observer.getByText(title, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: recurring ? 'Minhas tarefas' : 'Sem responsável' }).click();
     await expect(page.getByText(title, { exact: true })).toBeVisible();

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import back from './assets/back.svg';
 import bag from './assets/shopping-remove-bag.svg';
 import check from './assets/shopping-check.svg';
@@ -17,13 +17,32 @@ const scopes = [
   ['HOUSE_PENDING', 'Pendentes da casa'],
 ];
 const formatDate = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'short' });
+const formatWeekday = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'short' });
+const emptyMessages = {
+  MINE: 'Nenhuma tarefa pendente atribuída a você.',
+  UNASSIGNED: 'Nenhuma tarefa pendente sem responsável.',
+  HOUSE_PENDING: 'Nenhuma tarefa pendente nesta casa.',
+};
 const formatNames = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+
+function TaskDueDate({ value, today }) {
+  if (!value) return 'Sem prazo';
+  const date = new Date(value + 'T00:00:00Z');
+  const days = (date - new Date(today + 'T00:00:00Z')) / 86400000;
+  const absolute = formatDate.format(date);
+  const weekday = formatWeekday.format(date);
+  const label = days === 0 ? 'Hoje' : days > 0 && days < 7
+    ? weekday.charAt(0).toUpperCase() + weekday.slice(1) : absolute;
+  return <time dateTime={value} title={absolute}>{label}</time>;
+}
 
 export function TaskWorkspace({ house, displayName, csrfToken, revision, memberRevision, syncWarning,
   onHome, onHouseSelection, onShopping, onMembers, onLogout, onExpired }) {
   const [creating, setCreating] = useState(false);
   const [scope, setScope] = useState('HOUSE_PENDING');
   const [tasks, setTasks] = useState(null);
+  const [timeZone, setTimeZone] = useState('America/Fortaleza');
+  const taskRequest = useRef(null);
   const [members, setMembers] = useState(null);
   const [taskError, setTaskError] = useState('');
   const [memberError, setMemberError] = useState('');
@@ -34,17 +53,23 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
 
   useEffect(() => {
     const controller = new AbortController();
+    taskRequest.current = controller;
     loadTasks(house.id, scope, controller.signal).then(result => {
       if (controller.signal.aborted) return;
       if (result === null) onExpired();
       else {
-        setTasks(result);
+        setTasks(result.items);
+        setTimeZone(result.timeZone);
         setTaskError('');
       }
     }).catch(error => {
       if (!controller.signal.aborted) {
-        setTasks(null);
-        setTaskError(error.message);
+        if (error.status === 403 || error.status === 404) {
+          setTasks(null);
+          setTaskError('Esta casa está indisponível ou você perdeu o acesso.');
+        } else {
+          setTaskError('Não foi possível atualizar as tarefas. A lista pode estar desatualizada.');
+        }
       }
     });
     return () => controller.abort();
@@ -66,6 +91,9 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
   }, [house.id, memberRevision, memberAttempt, onExpired]);
 
   const eligibleMembers = (members ?? []).filter(member => member.role !== 'VISITOR');
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
   const memberNames = new Map(eligibleMembers.map(member => [member.userId, member.displayName]));
 
   return <main className={'shopping-page task-page' + (creating && house.canEdit ? ' shopping-editing task-creating' : '')}>
@@ -91,6 +119,7 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
         loadingMembers={members === null && !memberError} memberError={memberError}
         onRetryMembers={() => setMemberAttempt(count => count + 1)} onExpired={onExpired}
         onCancel={() => setCreating(false)} onSaved={() => {
+          taskRequest.current?.abort();
           if (scope !== 'HOUSE_PENDING') setTasks(null);
           setScope('HOUSE_PENDING');
           setCreating(false);
@@ -103,6 +132,7 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
           {scopes.map(([value, label]) => <button type="button" key={value} aria-pressed={scope === value}
             onClick={() => {
               if (scope === value) return;
+              taskRequest.current?.abort();
               setScope(value);
               setTasks(null);
               setTaskError('');
@@ -110,22 +140,24 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
             }}>{label}</button>)}
         </div>
         {notice && <p className="house-notice" role="status">{notice}</p>}
-        {syncWarning && <p className="error">{syncWarning}</p>}
-        {taskError ? <>
+        {syncWarning && <p className="error" role="status">{syncWarning}</p>}
+        {taskError && <>
           <p className="error" role="alert">{taskError}</p>
           <button type="button" className="quiet-action" onClick={() => setAttempt(count => count + 1)}>Tentar novamente</button>
-        </> : tasks === null ? <p role="status">Carregando tarefas…</p> : tasks.length === 0 ? (
-          <p className="shopping-intro">Nenhuma tarefa nesta lista.</p>
-        ) : <section className="shopping-group task-list">
+        </>}
+        {memberError && !taskError && <p className="error" role="status">Não foi possível atualizar os nomes dos responsáveis.</p>}
+        {tasks === null ? !taskError && <p role="status">Carregando tarefas…</p> : tasks.length === 0 ? (
+          <p className="shopping-intro task-empty" role="status">{emptyMessages[scope]}</p>
+        ) : <section className="shopping-group task-list" aria-label={scopes.find(([value]) => value === scope)[1]}>
           <ul>{tasks.map(task => {
             const names = task.assigneeIds.map(id => memberNames.get(id)).filter(Boolean);
             const assignees = !task.assigneeIds.length ? 'Sem responsável'
               : names.length === task.assigneeIds.length ? formatNames.format(names) : 'Com responsáveis';
             return <li key={task.id}>
-              <span className="shopping-status-marker" aria-hidden="true" />
+              <span className="shopping-status-marker" role="img" aria-label="Em aberto" />
               <div className="shopping-item-text">
                 <strong>{task.title}</strong>
-                <small>{[task.nextDueOn ? formatDate.format(new Date(task.nextDueOn + 'T00:00:00Z')) : 'Sem prazo',
+                <small><TaskDueDate value={task.nextDueOn} today={today} /> · {[
                   assignees, task.room, task.repeatEveryDays ? 'A cada ' + task.repeatEveryDays + (task.repeatEveryDays === 1 ? ' dia' : ' dias') : null]
                   .filter(Boolean).join(' · ')}</small>
                 {task.description && <small>{task.description}</small>}

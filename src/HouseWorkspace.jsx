@@ -39,6 +39,10 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
   const [viewingShopping, setViewingShopping] = useState(false);
   const [viewingFinance, setViewingFinance] = useState(false);
   const [financeRevision, setFinanceRevision] = useState(0);
+  const [incomeRevisions, setIncomeRevisions] = useState({});
+  const invalidateIncome = useCallback(month => setIncomeRevisions(revisions => ({
+    ...revisions, [month]: (revisions[month] ?? 0) + 1,
+  })), []);
   const invalidateFinance = useCallback(() => setFinanceRevision(revision => revision + 1), []);
   const [viewingTasks, setViewingTasks] = useState(false);
   const [taskRevision, setTaskRevision] = useState(0);
@@ -84,7 +88,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setEditing(current => current && available(current.id) ? current : null);
     setDeleting(current => current && available(current.id) ? current : null);
   }, []);
-  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping, invalidateTasks, invalidateFinance);
+  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping, invalidateTasks, invalidateFinance, invalidateIncome);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,7 +120,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
   }, [selectedId, selectionAttempt, onExpired]);
 
   if (viewingFinance && active?.canEdit) {
-    return <FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken} memberRevision={memberRevision} revision={financeRevision}
+    return <FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken} memberRevision={memberRevision} revision={financeRevision} incomeRevisions={incomeRevisions}
       onHome={() => setViewingFinance(false)} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
       onShopping={() => { setViewingFinance(false); setViewingShopping(true); }}
       onTasks={() => { setViewingFinance(false); setViewingTasks(true); }}

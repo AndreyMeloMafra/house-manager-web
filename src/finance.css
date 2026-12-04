@@ -73,3 +73,12 @@
 .finance-open-expense:focus-visible::after { outline: 2px solid #235a48; outline-offset: 2px; }
 .finance-row-chevron { flex-shrink: 0; }
 .finance-summary-entry { display: block; min-height: 52px; border-radius: 14px; }
+
+.finance-summary .finance-income-row { position: relative; justify-content: space-between; }
+.finance-edit-income { display: grid; place-items: center; border: 0; background: none; padding: 0; min-width: 36px; min-height: 36px; cursor: pointer; }
+.finance-edit-income::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
+.finance-edit-income:focus-visible::after { outline: 2px solid #235a48; outline-offset: 2px; }
+@media (min-width: 780px) {
+  .finance-income-form { grid-template-columns: minmax(0, 1fr) minmax(0, 412px); }
+  .finance-income-form .primary, .finance-income-form .quiet-action { width: min(320px, 100%); }
+}

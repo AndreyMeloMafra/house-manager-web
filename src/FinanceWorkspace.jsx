@@ -5,12 +5,12 @@ import chevron from './assets/house-chevron.svg';
 import bag from './assets/shopping-remove-bag.svg';
 import people from './assets/shopping-remove-people.svg';
 import taskIcon from './assets/task-navigation.svg';
+import { amountInput, cents } from './financeAmount.js';
 import { FinanceSummary } from './FinanceSummary.jsx';
 import { readMembers } from './members.js';
 import './finance.css';
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const amountInput = new Intl.NumberFormat('pt-BR', { useGrouping: false, minimumFractionDigits: 2 });
 
 const monthLabel = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 const dates = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'short' });
@@ -32,7 +32,7 @@ async function requestExpense(houseId, { signal, csrfToken, expenseId, data, pay
   return method === 'GET' ? { items: body, timeZone: response.headers.get('X-House-Time-Zone') || 'America/Fortaleza' } : body;
 }
 
-export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, revision, onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
+export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, revision, incomeRevisions, onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
   const [expenses, setExpenses] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState('');
   const listRequest = useRef(null);
@@ -139,7 +139,7 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
         <p className="error" role="alert">{error}</p>
         <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
       </> : showSummary && names.size > 0 ? (
-        <FinanceSummary house={house} initialMonth={month} names={names} userId={userId} revision={revision + attempt}
+        <FinanceSummary house={house} initialMonth={month} names={names} userId={userId} csrfToken={csrfToken} revision={revision + attempt} incomeRevisions={incomeRevisions}
           memberRevision={memberRevision} onBack={showList} onExpired={onExpired} />
       ) : form && members ? <ExpenseForm initial={form.expense} members={members} onCancel={() => setForm(null)}
         save={async data => {
@@ -276,13 +276,6 @@ function ExpenseDetail({ expense, responsible, receipt, notice, onBack, onPay, o
       </aside>
     </div>
   </div>;
-}
-
-function cents(input) {
-  const match = input.trim().replace(/^R\$\s*/, '').match(/^(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/);
-  if (!match) return null;
-  const result = Number(match[1].replaceAll('.', '')) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
-  return Number.isSafeInteger(result) ? result : null;
 }
 
 function ExpenseForm({ initial, members, save, onCancel }) {

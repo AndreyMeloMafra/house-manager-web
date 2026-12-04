@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadHouse, loadHouses } from './houses.js';
 
-export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping, invalidateTasks, invalidateFinance) {
+export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping, invalidateTasks, invalidateFinance, invalidateIncome) {
   const [warning, setWarning] = useState('');
 
   useEffect(() => {
@@ -83,6 +83,7 @@ export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable
           }
           if (event.eventType === 'task.created' || event.eventType === 'task.updated') invalidateTasks();
           if (event.eventType === 'finance.expenses.changed') invalidateFinance();
+          if (event.eventType === 'finance.income.changed' && /^\d{4}-\d{2}$/.test(event.month)) invalidateIncome(event.month);
           if (event.eventType === 'house.updated' || event.eventType === 'house.member.role_changed') void refresh();
         }
       };
@@ -105,7 +106,7 @@ export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable
       listRequest?.abort();
       socket?.close();
     };
-  }, [houseId, enabled, receive, onExpired, onUnavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping, invalidateTasks, invalidateFinance]);
+  }, [houseId, enabled, receive, onExpired, onUnavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping, invalidateTasks, invalidateFinance, invalidateIncome]);
 
   return warning;
 }

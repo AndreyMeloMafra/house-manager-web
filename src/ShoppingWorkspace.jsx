@@ -12,6 +12,7 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
   const [editing, setEditing] = useState(false);
   const [status, setStatus] = useState('TO_BUY');
   const [items, setItems] = useState(null);
+  const [timeZone, setTimeZone] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
@@ -19,25 +20,41 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
 
   useEffect(() => {
     const controller = new AbortController();
-    loadShopping(house.id, status, controller.signal).then(result => {
+    loadShopping(house.id, controller.signal).then(result => {
       if (controller.signal.aborted) return;
       if (result === null) onExpired();
       else {
-        setItems(result);
+        setItems(result.items);
+        setTimeZone(result.timeZone);
         setError('');
       }
     }).catch(failure => {
-      if (!controller.signal.aborted) setError(failure.message);
+      if (controller.signal.aborted) return;
+      if (failure.unavailable) setItems(null);
+      setError(failure.message);
     });
     return () => controller.abort();
-  }, [house.id, status, revision, attempt, onExpired]);
+  }, [house.id, revision, attempt, onExpired]);
+
+  useEffect(() => {
+    const future = (items ?? []).filter(item => item.replenishesAt)
+      .map(item => Date.parse(item.replenishesAt)).filter(Number.isFinite);
+    if (future.length === 0) return;
+    const delay = Math.min(2147483647, Math.max(5000, Math.min(...future) - Date.now() + 100));
+    const timer = setTimeout(() => setAttempt(value => value + 1), delay);
+    return () => clearTimeout(timer);
+  }, [items, attempt]);
+
+  const pending = items?.filter(item => item.status === 'TO_BUY');
+  const purchased = items?.filter(item => item.status === 'PURCHASED');
+  const visibleItems = status === 'TO_BUY' ? pending : purchased;
+  const dateFormat = timeZone && new Intl.DateTimeFormat('pt-BR', {
+    timeZone, dateStyle: 'short', timeStyle: 'short',
+  });
 
   function selectStatus(next) {
-    if (next === status) return;
-    setItems(null);
-    setError('');
-    setNotice('');
     setStatus(next);
+    setNotice('');
   }
 
   return <main className={'shopping-page' + (editing && house.canEdit ? ' shopping-editing' : '')}>
@@ -58,7 +75,7 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
       {editing && house.canEdit ? <ShoppingForm houseId={house.id} csrfToken={csrfToken} onExpired={onExpired}
         onCancel={() => setEditing(false)} onSaved={item => {
           setStatus('TO_BUY');
-          setItems(current => status === 'TO_BUY' ? [item, ...(current ?? []).filter(entry => entry.id !== item.id)] : [item]);
+          setItems(current => [item, ...(current ?? []).filter(entry => entry.id !== item.id)]);
           setEditing(false);
           setNotice('Item adicionado à lista.');
           setAttempt(value => value + 1);
@@ -67,10 +84,10 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
         <p className="shopping-intro">Itens pendentes e próximas reposições.</p>
         <div className="shopping-filters" aria-label="Status das compras">
           <button type="button" aria-pressed={status === 'TO_BUY'} onClick={() => selectStatus('TO_BUY')}>
-            A comprar{status === 'TO_BUY' && items ? ' · ' + items.length : ''}
+            A comprar{pending ? ' · ' + pending.length : ''}
           </button>
           <button type="button" aria-pressed={status === 'PURCHASED'} onClick={() => selectStatus('PURCHASED')}>
-            Comprados{status === 'PURCHASED' && items ? ' · ' + items.length : ''}
+            Comprados{purchased ? ' · ' + purchased.length : ''}
           </button>
         </div>
         {notice && <p className="house-notice" role="status">{notice}</p>}
@@ -78,15 +95,18 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
         {error && <><p className="error" role="alert">{error}</p>
           <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></>}
         {items === null ? !error && <p role="status">Carregando compras…</p> :
-          items.length === 0 ? <p className="shopping-intro">Nenhum item {status === 'TO_BUY' ? 'a comprar' : 'comprado'}.</p> :
+          visibleItems.length === 0 ? <p className="shopping-intro">Nenhum item {status === 'TO_BUY' ? 'a comprar' : 'comprado'}.</p> :
           [true, false].map(recurring => {
-            const group = items.filter(item => item.recurring === recurring);
+            const group = visibleItems.filter(item => item.recurring === recurring);
             return group.length > 0 && <section className="shopping-group" key={String(recurring)}>
               <h2>{recurring ? 'Recorrentes' : 'Esporádicas'}</h2>
               <ul>{group.map(item => <li key={item.id}>
                 <strong>{item.name}</strong>
                 <small>{[[item.quantity, item.unit].filter(value => value != null).join(' '), item.category,
                   item.recurring ? 'Reposição em ' + item.replenishmentDays + ' dias após a compra' : null].filter(Boolean).join(' · ')}</small>
+                {item.replenishesAt && dateFormat && <small className="shopping-return">
+                  Volta em <time dateTime={item.replenishesAt}>{dateFormat.format(new Date(item.replenishesAt))}</time>
+                </small>}
                 {item.notes && <small>{item.notes}</small>}
               </li>)}</ul>
             </section>;

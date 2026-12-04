@@ -29,9 +29,7 @@ for (const scenario of [
       await client.route('**/api/v1/houses/' + house.id, route => route.fulfill({
         json: house, headers: { 'X-House-Can-Edit': String(client === page) },
       }));
-      await client.route(shoppingPath + '?status=*', route => route.fulfill({
-        json: new URL(route.request().url()).searchParams.get('status') === 'TO_BUY' ? records : [],
-      }));
+      await client.route(shoppingPath, route => route.fulfill({ json: records }));
       await client.goto('/');
       await client.getByRole('button', { name: 'Compras', exact: true }).click();
       await expect(client.getByText('Nenhum item a comprar.')).toBeVisible();
@@ -42,6 +40,7 @@ for (const scenario of [
     const expected = { name: scenario.name, recurring: scenario.recurring };
     if (scenario.recurring) expected.replenishmentDays = 7;
     await page.route(shoppingPath, async route => {
+      if (route.request().method() === 'GET') return route.fallback();
       expect(route.request().method()).toBe('POST');
       expect(route.request().headers()['x-csrf-token']).toBe('teste');
       expect(route.request().postDataJSON()).toEqual(expected);
@@ -67,9 +66,9 @@ for (const scenario of [
     await page.getByRole('button', { name: 'Adicionar à lista' }).click();
     await expect(page.getByRole('status')).toHaveText('Item adicionado à lista.');
     await expect(observer.getByText(scenario.name, { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Comprados' }).click();
+    await page.getByRole('button', { name: /^Comprados/ }).click();
     await expect(page.getByText('Nenhum item comprado.')).toBeVisible();
-    await page.getByRole('button', { name: 'A comprar' }).click();
+    await page.getByRole('button', { name: /^A comprar/ }).click();
     await expect(page.getByText(scenario.name, { exact: true })).toBeVisible();
   });
 }

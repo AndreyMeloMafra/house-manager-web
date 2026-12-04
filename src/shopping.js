@@ -21,3 +21,22 @@ export async function addShoppingItem(houseId, data, csrfToken) {
   const problem = await response.json().catch(() => null);
   throw new Error(problem?.detail || 'Não foi possível adicionar o item.');
 }
+
+export async function updateShoppingItem(houseId, item, data, csrfToken) {
+  const response = await fetch(path(houseId) + '/' + encodeURIComponent(item.id), {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'If-Match': '"' + item.version + '"',
+    },
+    body: JSON.stringify(data),
+  });
+  if (response.status === 401) return null;
+  if (response.ok) return response.json();
+  const problem = await response.json().catch(() => null);
+  const fallback = response.status === 412
+    ? 'O item mudou desde a última leitura. Volte à lista para consultar a versão atual.'
+    : 'Não foi possível salvar as alterações.';
+  throw Object.assign(new Error(problem?.detail || fallback), { status: response.status });
+}

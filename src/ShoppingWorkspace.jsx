@@ -5,11 +5,14 @@ import mark from './assets/house-header.svg';
 import people from './assets/member-people.svg';
 import plus from './assets/shopping-plus.svg';
 import bag from './assets/shopping-bag.svg';
-import { addShoppingItem, loadShopping } from './shopping.js';
+import check from './assets/shopping-check.svg';
+import { addShoppingItem, loadShopping, updateShoppingItem } from './shopping.js';
 import './shopping.css';
 
 export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onBack, onMembers, onLogout, onExpired }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [savingItem, setSavingItem] = useState(null);
+  const [writeError, setWriteError] = useState('');
   const [status, setStatus] = useState('TO_BUY');
   const [items, setItems] = useState(null);
   const [timeZone, setTimeZone] = useState(null);
@@ -57,6 +60,34 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
     setNotice('');
   }
 
+  function applyItem(item) {
+    setItems(current => current?.some(entry => entry.id === item.id)
+      ? current.map(entry => entry.id === item.id && entry.version <= item.version ? item : entry)
+      : [item, ...(current ?? [])]);
+    setAttempt(value => value + 1);
+  }
+
+  async function changeStatus(item) {
+    if (savingItem) return;
+    const next = item.status === 'TO_BUY' ? 'PURCHASED' : 'TO_BUY';
+    setSavingItem(item.id);
+    setNotice('');
+    setWriteError('');
+    try {
+      const changed = await updateShoppingItem(house.id, item, { status: next }, csrfToken);
+      if (changed === null) onExpired();
+      else {
+        applyItem(changed);
+        setNotice(next === 'PURCHASED' ? 'Item marcado como comprado.' : 'Item devolvido à lista.');
+      }
+    } catch (failure) {
+      setWriteError(failure.message);
+      if (failure.status === 412) setAttempt(value => value + 1);
+    } finally {
+      setSavingItem(null);
+    }
+  }
+
   return <main className={'shopping-page' + (editing && house.canEdit ? ' shopping-editing' : '')}>
     <aside className="shopping-sidebar">
       <div className="shopping-desktop-brand"><span className="brand-mark"><img src={mark} alt="" /></span>house manager</div>
@@ -66,22 +97,22 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
       </div>
       <nav className="shopping-nav" aria-label="Seções da casa">
         <button type="button" onClick={onBack}><img src={home} alt="" />Início</button>
-        <button type="button" aria-current="page" onClick={() => setEditing(false)}><img src={bag} alt="" />Compras</button>
+        <button type="button" aria-current="page" onClick={() => setEditing(null)}><img src={bag} alt="" />Compras</button>
         <button type="button" onClick={onMembers}><img src={people} alt="" />Moradores</button>
       </nav>
       <button className="shopping-account" type="button" onClick={onLogout} aria-label="Sair"><span>{initials}</span>{displayName.split(' ')[0]}</button>
     </aside>
     <div className="shopping-content">
-      {editing && house.canEdit ? <ShoppingForm houseId={house.id} csrfToken={csrfToken} onExpired={onExpired}
-        onCancel={() => setEditing(false)} onSaved={item => {
-          setStatus('TO_BUY');
-          setItems(current => [item, ...(current ?? []).filter(entry => entry.id !== item.id)]);
-          setEditing(false);
-          setNotice('Item adicionado à lista.');
-          setAttempt(value => value + 1);
+      {editing && house.canEdit ? <ShoppingForm initial={editing.item} houseId={house.id} csrfToken={csrfToken} onExpired={onExpired}
+        onCancel={() => setEditing(null)} onConflict={() => setAttempt(value => value + 1)} onSaved={item => {
+          applyItem(item);
+          setStatus(item.status);
+          setEditing(null);
+          setNotice(editing.item ? 'Alterações salvas.' : 'Item adicionado à lista.');
         }} /> : <>
         <h1>Compras</h1>
-        <p className="shopping-intro">Itens pendentes e próximas reposições.</p>
+        <p className="shopping-intro">{status === 'PURCHASED'
+          ? 'Veja o que já foi comprado e quando volta.' : 'Itens pendentes e próximas reposições.'}</p>
         <div className="shopping-filters" aria-label="Status das compras">
           <button type="button" aria-pressed={status === 'TO_BUY'} onClick={() => selectStatus('TO_BUY')}>
             A comprar{pending ? ' · ' + pending.length : ''}
@@ -91,27 +122,47 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
           </button>
         </div>
         {notice && <p className="house-notice" role="status">{notice}</p>}
+        {writeError && <p className="error" role="alert">{writeError}</p>}
         {syncWarning && <p className="error">{syncWarning}</p>}
         {error && <><p className="error" role="alert">{error}</p>
           <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></>}
         {items === null ? !error && <p role="status">Carregando compras…</p> :
           visibleItems.length === 0 ? <p className="shopping-intro">Nenhum item {status === 'TO_BUY' ? 'a comprar' : 'comprado'}.</p> :
-          [true, false].map(recurring => {
+          <div className="shopping-groups">{[true, false].map(recurring => {
             const group = visibleItems.filter(item => item.recurring === recurring);
             return group.length > 0 && <section className="shopping-group" key={String(recurring)}>
               <h2>{recurring ? 'Recorrentes' : 'Esporádicas'}</h2>
-              <ul>{group.map(item => <li key={item.id}>
-                <strong>{item.name}</strong>
-                <small>{[[item.quantity, item.unit].filter(value => value != null).join(' '), item.category,
-                  item.recurring ? 'Reposição em ' + item.replenishmentDays + ' dias após a compra' : null].filter(Boolean).join(' · ')}</small>
-                {item.replenishesAt && dateFormat && <small className="shopping-return">
-                  Volta em <time dateTime={item.replenishesAt}>{dateFormat.format(new Date(item.replenishesAt))}</time>
-                </small>}
-                {item.notes && <small>{item.notes}</small>}
-              </li>)}</ul>
+              <ul>{group.map(item => {
+                const done = item.status === 'PURCHASED';
+                const action = done ? 'Devolver ' + item.name + ' à lista' : 'Marcar ' + item.name + ' como comprado';
+                const icon = done ? <img src={check} width="17" height="17" alt="" /> : null;
+                return <li key={item.id}>
+                  {house.canEdit ? <button type="button" className="shopping-status-control"
+                    aria-label={action} disabled={savingItem !== null}
+                    onClick={() => void changeStatus(item)}><span data-purchased={done}>{icon}</span></button>
+                    : <span className="shopping-status-marker" data-purchased={done} aria-hidden="true">{icon}</span>}
+                  <div className="shopping-item-text">
+                    {house.canEdit ? <button className="shopping-item-name" type="button" aria-label={'Editar ' + item.name}
+                      disabled={savingItem !== null} onClick={() => setEditing({ item })}>{item.name}</button> : <strong>{item.name}</strong>}
+                    <small>
+                      {item.replenishesAt && dateFormat && <>
+                        Volta em <time dateTime={item.replenishesAt}>{dateFormat.format(new Date(item.replenishesAt))}</time>{' · '}
+                      </>}
+                      {[item.recurring ? (done ? 'Prazo de ' : 'A cada ') + item.replenishmentDays + ' dias'
+                        : (done ? 'Compra esporádica' : item.category),
+                      [item.quantity, item.unit].filter(value => value != null).join(' ')].filter(Boolean).join(' · ')}
+                    </small>
+                    {item.notes && <small>{item.notes}</small>}
+                  </div>
+                </li>;
+              })}</ul>
             </section>;
-          })}
-        {house.canEdit && <button type="button" className="primary shopping-add" onClick={() => setEditing(true)}>
+          })}</div>}
+        {status === 'PURCHASED' && purchased?.some(item => item.recurring) && <aside className="shopping-replenishment-note">
+          <strong>Reposição automática</strong>
+          <p>Ao vencer o prazo, o item volta para A comprar.</p>
+        </aside>}
+        {house.canEdit && <button type="button" className="primary shopping-add" onClick={() => setEditing({ mode: 'create' })}>
           <img src={plus} alt="" />Adicionar item
         </button>}
       </>}
@@ -119,8 +170,8 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
   </main>;
 }
 
-function ShoppingForm({ houseId, csrfToken, onCancel, onExpired, onSaved }) {
-  const [recurring, setRecurring] = useState(false);
+function ShoppingForm({ initial, houseId, csrfToken, onCancel, onExpired, onSaved, onConflict }) {
+  const [recurring, setRecurring] = useState(initial?.recurring ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -144,10 +195,13 @@ function ShoppingForm({ houseId, csrfToken, onCancel, onExpired, onSaved }) {
     setError('');
     setBusy(true);
     try {
-      const item = await addShoppingItem(houseId, data, csrfToken);
+      const item = initial
+        ? await updateShoppingItem(houseId, initial, data, csrfToken)
+        : await addShoppingItem(houseId, data, csrfToken);
       if (item === null) onExpired();
       else onSaved(item);
     } catch (failure) {
+      if (failure.status === 412) onConflict();
       setError(failure.message);
     } finally {
       setBusy(false);
@@ -158,8 +212,8 @@ function ShoppingForm({ houseId, csrfToken, onCancel, onExpired, onSaved }) {
     <button type="button" className="shopping-back" disabled={busy} onClick={onCancel}><img src={back} alt="" />
       <span className="shopping-back-mobile">Compras</span><span className="shopping-back-desktop">Voltar</span>
     </button>
-    <h1>Adicionar item</h1>
-    <p className="shopping-intro">O item entra na lista compartilhada.</p>
+    <h1>{initial ? 'Editar item' : 'Adicionar item'}</h1>
+    <p className="shopping-intro">{initial ? 'Atualize o item na lista compartilhada.' : 'O item entra na lista compartilhada.'}</p>
     <div className="shopping-form-layout">
       <form className={'shopping-form' + (recurring ? ' shopping-recurring' : '')} onSubmit={submit}>
         <fieldset disabled={busy}>
@@ -169,19 +223,19 @@ function ShoppingForm({ houseId, csrfToken, onCancel, onExpired, onSaved }) {
             <label><input type="radio" name="type" checked={!recurring} onChange={() => setRecurring(false)} /><span>Esporádica</span></label>
           </div>
           {recurring && <label className="shopping-days">Prazo de reposição<span>
-            <input name="replenishmentDays" aria-describedby="shopping-days-help" placeholder="7 dias" type="number" min="1" max="2147483647" required />
+            <input name="replenishmentDays" defaultValue={initial?.replenishmentDays} aria-describedby="shopping-days-help" placeholder="7 dias" type="number" min="1" max="2147483647" required />
             <small id="shopping-days-help">O prazo começa após a compra.</small>
           </span></label>}
-          <label>Nome do item<input name="name" placeholder={recurring ? 'Tomate' : 'Arroz'} required /></label>
+          <label>Nome do item<input name="name" defaultValue={initial?.name} placeholder={recurring ? 'Tomate' : 'Arroz'} required /></label>
           <div className="shopping-quantity">
-            <label>Quantidade<input name="quantity" placeholder="6" type="number" min="0" step="any" /></label>
-            <label>Unidade<input name="unit" placeholder="Unidade" /></label>
+            <label>Quantidade<input name="quantity" defaultValue={initial?.quantity} required={initial?.quantity != null} placeholder="6" type="number" min="0" step="any" /></label>
+            <label>Unidade<input name="unit" defaultValue={initial?.unit} required={Boolean(initial?.unit)} placeholder="Unidade" /></label>
           </div>
-          <label>Categoria<input name="category" placeholder={recurring ? 'Hortifruti' : 'Mercearia'} /></label>
-          <label>Observação<input name="notes" className="shopping-notes" placeholder="Ex.: comprar bem maduro" /></label>
+          <label>Categoria<input name="category" defaultValue={initial?.category} required={Boolean(initial?.category)} placeholder={recurring ? 'Hortifruti' : 'Mercearia'} /></label>
+          <label>Observação<input name="notes" defaultValue={initial?.notes} required={Boolean(initial?.notes)} className="shopping-notes" placeholder="Ex.: comprar bem maduro" /></label>
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="primary shopping-submit" disabled={busy}><img src={plus} alt="" />
-            {busy ? 'Adicionando…' : 'Adicionar à lista'}
+            {busy ? 'Salvando…' : initial ? 'Salvar alterações' : 'Adicionar à lista'}
           </button>
         </fieldset>
       </form>

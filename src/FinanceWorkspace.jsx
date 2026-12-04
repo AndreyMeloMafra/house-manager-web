@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import mark from './assets/shopping-remove-mark.svg';
 import home from './assets/shopping-remove-home.svg';
+import chevron from './assets/house-chevron.svg';
 import bag from './assets/shopping-remove-bag.svg';
 import people from './assets/shopping-remove-people.svg';
 import taskIcon from './assets/task-navigation.svg';
@@ -11,13 +12,14 @@ import './finance.css';
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const amountInput = new Intl.NumberFormat('pt-BR', { useGrouping: false, minimumFractionDigits: 2 });
 
+const monthLabel = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 const dates = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'short' });
 const dateLabel = value => dates.format(new Date(value + 'T00:00:00Z'));
 const statusLabel = { NO_DUE_DATE: 'Pendente', DUE: 'Pendente', OVERDUE: 'Vencida', PAID: 'Paga' };
 
-async function requestExpense(houseId, { signal, csrfToken, expenseId, data, payment } = {}) {
+async function requestExpense(houseId, { signal, csrfToken, expenseId, data, payment, month } = {}) {
   const base = '/api/v1/houses/' + encodeURIComponent(houseId) + '/finance/expenses';
-  const path = expenseId ? base + '/' + encodeURIComponent(expenseId) + (payment ? '/payment' : '') : base;
+  const path = expenseId ? base + '/' + encodeURIComponent(expenseId) + (payment ? '/payment' : '') : month ? base + '?month=' + encodeURIComponent(month) : base;
   const method = payment || (data ? (expenseId ? 'PATCH' : 'POST') : 'GET');
   const response = await fetch(path, {
     method, signal,
@@ -26,12 +28,14 @@ async function requestExpense(houseId, { signal, csrfToken, expenseId, data, pay
   });
   if (response.status === 401) return null;
   const body = await response.json().catch(() => null);
-  if (!response.ok || !body) throw new Error(body?.detail || 'Não foi possível acessar as despesas.');
+  if (!response.ok || !body) throw Object.assign(new Error(body?.detail || 'Não foi possível acessar as despesas.'), { status: response.status });
   return method === 'GET' ? { items: body, timeZone: response.headers.get('X-House-Time-Zone') || 'America/Fortaleza' } : body;
 }
 
 export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, revision, onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
   const [expenses, setExpenses] = useState(null);
+  const [selectedMonth, setSelectedMonth] = useState('');
+  const listRequest = useRef(null);
   const [members, setMembers] = useState(null);
   const [form, setForm] = useState(null);
   const [activeId, setActiveId] = useState(null);
@@ -44,7 +48,8 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([requestExpense(house.id, { signal: controller.signal }), readMembers(house.id, controller.signal)])
+    listRequest.current = controller;
+    Promise.all([requestExpense(house.id, { signal: controller.signal, month: selectedMonth }), readMembers(house.id, controller.signal)])
       .then(([items, people]) => {
         if (controller.signal.aborted) return;
         if (items === null || people === null) onExpired();
@@ -62,12 +67,12 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
         }
       });
     return () => controller.abort();
-  }, [house.id, memberRevision, revision, attempt, onExpired]);
+  }, [house.id, memberRevision, revision, attempt, selectedMonth, onExpired]);
 
   const names = new Map(members?.map(person => [person.userId, person.displayName]));
   const active = expenses?.find(expense => expense.id === activeId);
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const month = today.slice(0, 7);
+  const month = selectedMonth || today.slice(0, 7);
   const monthExpenses = expenses?.filter(expense => expense.dueOn?.startsWith(month)) ?? [];
 
   function showList() {
@@ -77,7 +82,23 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
     setPaymentView(null);
   }
 
+  function changeMonth(value) {
+    if (value === selectedMonth) return;
+    listRequest.current?.abort();
+    setExpenses(null);
+    setNotice('');
+    setSelectedMonth(value);
+  }
+
   function receiveExpense(expense) {
+    listRequest.current?.abort();
+    if (selectedMonth && !expense.dueOn?.startsWith(selectedMonth)) {
+      setExpenses(items => items?.filter(item => item.id !== expense.id) ?? []);
+      setActiveId(null);
+      setPaymentView(null);
+      setAttempt(value => value + 1);
+      return;
+    }
     setExpenses(items => items?.some(item => item.id === expense.id)
       ? items.map(item => item.id === expense.id ? expense : item) : [expense, ...(items ?? [])]);
     setAttempt(value => value + 1);
@@ -135,34 +156,42 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
           onPay={() => { setNotice(''); setPaymentView('register'); }}
           onEdit={() => setForm({ expense: active })} onUndo={() => changePayment('DELETE')} /> : <>
         <h1>Financeiro</h1>
-        <p className="shopping-intro">Lançamentos da {house.name}.</p>
+        <p className="shopping-intro">Resumo da {house.name} · {monthLabel.format(new Date(month + '-01T00:00:00Z'))}</p>
+        <div className="finance-list-filters">
+          <label className="finance-month">Vencimento no mês<input type="month" aria-label="Vencimento no mês"
+            value={selectedMonth} min="0001-01" max="9999-12" onChange={event => {
+              if (!event.target.value || event.target.validity.valid) changeMonth(event.target.value);
+            }} /></label>
+          {selectedMonth && <button type="button" className="quiet-action" onClick={() => changeMonth('')}>Mostrar todos os meses</button>}
+        </div>
         {notice && <p className="house-notice" role="status">{notice}</p>}
         {expenses === null ? <p role="status">Carregando despesas…</p> : <>
-          <div className="finance-payment-counts" aria-label="Situação dos lançamentos com vencimento no mês atual">
+          <div className="finance-payment-counts" aria-label="Situação dos lançamentos no mês do resumo">
             {[['DUE', 'Pendentes'], ['OVERDUE', 'Vencidas'], ['PAID', 'Pagas']].map(([status, label]) => <div key={status}>
               <span>{label}</span><strong>{monthExpenses.filter(expense => expense.dueStatus === status).length}</strong>
             </div>)}
           </div>
-          <button type="button" className="shopping-remove-action finance-summary-entry" onClick={() => setShowSummary(true)}>Renda e rateio</button>
           <section className="shopping-group finance-expenses" aria-labelledby="finance-expenses-title">
             <h2 id="finance-expenses-title">Lançamentos da casa</h2>
-            {expenses.length ? <ul>{expenses.map(expense => <li key={expense.id}>
+            {expenses.length ? <ul>{expenses.map(expense => <li key={expense.id} className="finance-expense-row">
               <div className="shopping-item-text">
-                <button type="button" className="shopping-item-name" onClick={() => {
+                <button type="button" className="shopping-item-name finance-open-expense" onClick={() => {
                   setNotice('');
                   setActiveId(expense.id);
                 }}>{expense.description}</button>
                 <small>{[expense.shared ? 'Compartilhada' : 'Individual',
                   names.get(expense.responsibleId) ?? 'Responsável sem vínculo ativo', money.format(expense.amountMinor / 100),
-                  expense.dueOn ? 'Vencimento em ' + dateLabel(expense.dueOn) : 'Sem vencimento'].filter(Boolean).join(' · ')}</small>
+                  expense.dueOn ? 'Vencimento em ' + dateLabel(expense.dueOn) : 'Sem vencimento · fora do resumo do mês'].filter(Boolean).join(' · ')}</small>
                 <small className="finance-expense-status" data-status={expense.dueStatus}>{statusLabel[expense.dueStatus]}</small>
               </div>
-            </li>)}</ul> : <p>Nenhuma despesa registrada.</p>}
+              <img className="finance-row-chevron" src={chevron} width="20" height="20" alt="" />
+            </li>)}</ul> : <p role="status">{selectedMonth ? 'Nenhuma despesa com vencimento no mês selecionado.' : 'Nenhuma despesa registrada.'}</p>}
           </section>
           <button type="button" className="primary finance-save" onClick={() => {
             setNotice('');
             setForm({});
-          }}>Registrar despesa</button>
+          }}>Nova despesa</button>
+          <button type="button" className="shopping-remove-action finance-summary-entry" onClick={() => setShowSummary(true)}>Renda e rateio</button>
         </>}
       </>}
     </div>

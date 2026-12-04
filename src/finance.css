@@ -61,3 +61,15 @@
   .finance-summary-pending { order: 0; }
   .finance-allocation-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.finance-list-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
+.finance-list-filters .quiet-action { min-height: 42px; }
+.finance-payment-counts div { background: #e6ede5; border: 0; min-height: 84px; }
+.finance-payment-counts div:first-child { color: white; background: #153d33; }
+.finance-payment-counts div:first-child strong { color: #e5ef9a; }
+.finance-expenses h2 { color: #182e29; font-size: 16px; text-transform: none; letter-spacing: normal; }
+.finance-expenses .finance-expense-row { position: relative; justify-content: space-between; min-height: 57px; padding: 10px 14px; }
+.finance-open-expense::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
+.finance-open-expense:focus-visible::after { outline: 2px solid #235a48; outline-offset: 2px; }
+.finance-row-chevron { flex-shrink: 0; }
+.finance-summary-entry { display: block; min-height: 52px; border-radius: 14px; }

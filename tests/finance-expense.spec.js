@@ -33,7 +33,7 @@ for (const width of [390, 1440]) {
 
     await page.goto('/');
     await page.getByRole('button', { name: 'Financeiro', exact: true }).click();
-    await page.getByRole('button', { name: 'Registrar despesa' }).click();
+    await page.getByRole('button', { name: 'Nova despesa' }).click();
     await page.getByLabel('Descrição').fill('Energia');
     await page.getByLabel('Categoria').fill('Moradia');
     await page.getByLabel('Valor').fill('168,20');

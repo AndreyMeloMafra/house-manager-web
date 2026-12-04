@@ -3,9 +3,11 @@ import mark from './assets/shopping-remove-mark.svg';
 import home from './assets/shopping-remove-home.svg';
 import bag from './assets/shopping-remove-bag.svg';
 import people from './assets/shopping-remove-people.svg';
+import chevron from './assets/house-chevron.svg';
 import tasksIcon from './assets/task-navigation.svg';
 import { readMembers } from './members.js';
 import './finance.css';
+import './maintenance.css';
 
 const states = { OPEN: 'Aberta', IN_PROGRESS: 'Em andamento', COMPLETED: 'Concluída' };
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'short' });
@@ -20,10 +22,11 @@ async function requestMaintenance(houseId, options) {
   return body;
 }
 
-export function MaintenanceWorkspace({ house, userId, csrfToken, revision, memberRevision, onHome,
+export function MaintenanceWorkspace({ house, userId, csrfToken, revision, memberRevision, syncWarning, onHome,
   onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
   const [items, setItems] = useState(null);
   const [members, setMembers] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const [creating, setCreating] = useState(false);
   const [listError, setListError] = useState('');
   const [memberError, setMemberError] = useState('');
@@ -44,7 +47,10 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
       }
     }).catch(failure => {
       if (!controller.signal.aborted) {
-        if (failure.status === 403 || failure.status === 404) setItems(null);
+        if (failure.status === 403 || failure.status === 404) {
+          setItems(null);
+          setSelectedId(null);
+        }
         setListError(failure.message);
       }
     });
@@ -70,6 +76,12 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
   const eligible = (members ?? []).filter(person => person.role !== 'VISITOR');
   const names = new Map(eligible.map(person => [person.userId, person.displayName]));
 
+  const selected = items?.find(item => item.id === selectedId);
+  function showList() {
+    setCreating(false);
+    setSelectedId(null);
+  }
+
   return <main className="shopping-page shopping-removing finance-page maintenance-page">
     <aside className="shopping-sidebar">
       <div className="shopping-identity">
@@ -84,14 +96,19 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
         <button type="button" onClick={onShopping}><img src={bag} width="20" height="20" alt="" />Compras</button>
         <button type="button" onClick={onTasks}><img src={tasksIcon} width="20" height="20" alt="" />Tarefas</button>
         <button type="button" className="finance-desktop-nav" onClick={onMembers}><img src={people} width="20" height="20" alt="" />Moradores</button>
-        <button type="button" aria-current="page" onClick={() => setCreating(false)}>
+        <button type="button" aria-current="page" onClick={showList}>
           <img src={home} width="20" height="20" alt="" />Manutenções
         </button>
       </nav>
     </aside>
     <div className="shopping-content">
-      <p className="shopping-remove-section">{creating
-        ? <button type="button" onClick={() => setCreating(false)}>Manutenções</button> : 'Manutenções'}</p>
+      <p className="shopping-remove-section">{creating || selected
+        ? <button type="button" onClick={showList}>Manutenções</button> : 'Manutenções'}</p>
+      {syncWarning && <p className="error" role="status">{syncWarning}</p>}
+      {listError && <>
+        <p className="error" role="alert">{items && 'A lista pode estar desatualizada. '}{listError}</p>
+        <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
+      </>}
       {creating && canCreate ? <MaintenanceForm members={eligible} memberError={memberError}
         onRetryMembers={() => setMemberAttempt(value => value + 1)} onCancel={() => setCreating(false)}
         onSave={async data => {
@@ -105,14 +122,11 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
           setCreating(false);
           setNotice('Manutenção registrada.');
           setAttempt(value => value + 1);
-        }} /> : <>
+        }} /> : selected ? <MaintenanceDetails item={selected} houseName={house.name}
+          responsible={names.get(selected.responsibleId)} /> : <>
         <h1>Manutenções</h1>
         <p className="shopping-intro">Acompanhe as ocorrências da casa.</p>
         {notice && <p className="house-notice" role="status">{notice}</p>}
-        {listError && <>
-          <p className="error" role="alert">{listError}</p>
-          <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
-        </>}
         {memberError && !house.canEdit && <>
           <p className="error" role="status">Não foi possível conferir seu papel na casa.</p>
           <button type="button" className="quiet-action" onClick={() => setMemberAttempt(value => value + 1)}>Atualizar moradores</button>
@@ -120,13 +134,14 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
         {items === null ? !listError && <p role="status">Carregando manutenções…</p> : (
           <section className="shopping-group finance-expenses" aria-labelledby="maintenance-occurrences">
             <h2 id="maintenance-occurrences">Ocorrências</h2>
-            {items.length ? <ul>{items.map(item => <li key={item.id} className="finance-expense-row">
-              <div className="shopping-item-text">
-                <strong>{item.title}</strong>
-                <small>{[states[item.status], item.location, names.get(item.responsibleId),
-                  item.plannedOn ? dateFormat.format(new Date(item.plannedOn + 'T00:00:00Z')) : null].filter(Boolean).join(' · ')}</small>
-                {item.description && <small>{item.description}</small>}
-              </div>
+            {items.length ? <ul>{items.map(item => <li key={item.id} className="maintenance-row">
+              <button type="button" onClick={() => setSelectedId(item.id)}>
+                <span className="shopping-item-text">
+                  <strong>{item.title}</strong>
+                  <small>{[states[item.status], item.location, names.get(item.responsibleId)].filter(Boolean).join(' · ')}</small>
+                </span>
+                <img src={chevron} width="20" height="20" alt="" />
+              </button>
             </li>)}</ul> : <p>Nenhuma manutenção registrada.</p>}
           </section>
         )}
@@ -137,6 +152,33 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
       </>}
     </div>
   </main>;
+}
+
+function MaintenanceDetails({ item, houseName, responsible }) {
+  const fields = [
+    ['Responsável', responsible ?? (item.responsibleId ? 'Nome indisponível' : null)],
+    ['Local', item.location],
+    ['Descrição', item.description],
+    ['Data planejada', item.plannedOn && dateFormat.format(new Date(item.plannedOn + 'T00:00:00Z'))],
+    ['Registrada em', dateFormat.format(new Date(item.createdAt))],
+  ];
+  return <>
+    <h1>{item.title}</h1>
+    <p className="shopping-intro">{states[item.status]} · {houseName}</p>
+    <div className="maintenance-details">
+      <section className="shopping-group finance-expenses">
+        <h2>Dados</h2>
+        <dl>{fields.filter(([, value]) => value).map(([label, value]) => <div key={label}>
+          <dt>{label}</dt><dd>{value}</dd>
+        </div>)}</dl>
+      </section>
+      <section className="maintenance-progress">
+        <h2>Andamento</h2>
+        <ol>{Object.entries(states).map(([status, label]) => <li key={status}
+          aria-current={status === item.status ? 'step' : undefined}>{label}</li>)}</ol>
+      </section>
+    </div>
+  </>;
 }
 
 function MaintenanceForm({ members, memberError, onRetryMembers, onSave, onCancel }) {

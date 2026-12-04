@@ -126,7 +126,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
 
   if (viewingMaintenance && active) {
     return <MaintenanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
-      revision={maintenanceRevision} memberRevision={memberRevision}
+      revision={maintenanceRevision} memberRevision={memberRevision} syncWarning={syncWarning}
       onHome={() => setViewingMaintenance(false)} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
       onShopping={() => { setViewingMaintenance(false); setViewingShopping(true); }}
       onTasks={() => { setViewingMaintenance(false); setViewingTasks(true); }}

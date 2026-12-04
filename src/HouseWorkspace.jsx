@@ -53,6 +53,10 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setEditing(current => current?.id === id ? null : current);
     setDeleting(current => current?.id === id ? null : current);
   }, []);
+  const onAccessRevoked = useCallback(id => {
+    removeHouse(id);
+    setNotice('Seu acesso a uma casa foi encerrado.');
+  }, [removeHouse]);
   const onDeleted = useCallback(id => {
     removeHouse(id);
     setNotice('Uma casa foi removida da sua lista.');
@@ -65,7 +69,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setEditing(current => current && available(current.id) ? current : null);
     setDeleting(current => current && available(current.id) ? current : null);
   }, []);
-  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers);
+  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked);
 
   useEffect(() => {
     const controller = new AbortController();

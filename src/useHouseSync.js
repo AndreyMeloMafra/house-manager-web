@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadHouse, loadHouses } from './houses.js';
 
-export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable, onDeleted, onResync, invalidateMembers) {
+export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked) {
   const [warning, setWarning] = useState('');
 
   useEffect(() => {
@@ -59,6 +59,12 @@ export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable
           listRequest?.abort();
           if (event.houseId === houseId) refreshRequest?.abort();
           onDeleted(event.houseId);
+        } else if (event.eventType === 'house.member.removed' && event.resourceId === userId) {
+          if (event.eventId === lastEventId) return;
+          lastEventId = event.eventId;
+          listRequest?.abort();
+          if (event.houseId === houseId) refreshRequest?.abort();
+          onAccessRevoked(event.houseId);
         } else if (event.type === 'error' && houseId) {
           void refresh();
         } else if (event.houseId === houseId && event.type === 'subscribed') {
@@ -66,7 +72,9 @@ export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable
           void refresh();
         } else if (event.houseId === houseId && event.type === 'invalidate' && event.eventId !== lastEventId) {
           lastEventId = event.eventId;
-          if (event.eventType === 'house.member.role_changed') invalidateMembers();
+          if (event.eventType === 'house.member.role_changed' || event.eventType === 'house.member.removed') {
+            invalidateMembers();
+          }
           if (event.eventType === 'house.updated' || event.eventType === 'house.member.role_changed') void refresh();
         }
       };
@@ -89,7 +97,7 @@ export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable
       listRequest?.abort();
       socket?.close();
     };
-  }, [houseId, enabled, receive, onExpired, onUnavailable, onDeleted, onResync, invalidateMembers]);
+  }, [houseId, enabled, receive, onExpired, onUnavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked]);
 
   return warning;
 }

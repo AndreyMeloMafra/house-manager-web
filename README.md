@@ -52,3 +52,7 @@ Na porta 8081, abra **Moradores → Ver convites enviados**. Escolha um convite 
 ## Teste manual de permissões
 
 Na porta 8081, entre como Morador ou Morador criador e abra **Moradores**. Selecione outro participante com papel **Morador infantil** e confirme a promoção a **Morador**. Em outra sessão conectada à mesma casa, mantenha a lista **Moradores** aberta e confira a atualização do papel sem recarregar.
+
+## Teste manual de remoção de morador
+
+Na porta 8081, abra a casa com duas contas de teste, uma autorizada e outra vinculada. Em **Moradores**, solicite a remoção da segunda conta. Cancele a primeira tentativa para confirmar que ela continua com acesso. Confirme a segunda tentativa. A conta removida deve voltar à lista de casas sem a casa selecionada, e a conta autorizada deve continuar vendo os dados da casa. A ação não está disponível para o vínculo do criador nem para o próprio vínculo.

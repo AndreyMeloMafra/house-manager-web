@@ -91,3 +91,6 @@ button.sent-invitation-row:hover { background: #f2f7f1; }
 .member-role-row { display: flex; align-items: center; gap: 14px; width: 100%; align-self: stretch; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .member-role-row img { margin-left: auto; flex-shrink: 0; }
 .member-role-row:focus-visible { outline: 2px solid #45705d; outline-offset: 5px; border-radius: 8px; }
+
+.member-remove-action { margin-left: auto; flex-shrink: 0; font-size: 12px; }
+.member-role-row, .members-rows li > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }

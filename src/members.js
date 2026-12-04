@@ -45,3 +45,8 @@ export function promoteMember(houseId, userId, csrfToken) {
     body: JSON.stringify({ role: 'RESIDENT' }),
   });
 }
+export function removeMember(houseId, userId, csrfToken) {
+  return request('/houses/' + encodeURIComponent(houseId) + '/members/' + encodeURIComponent(userId), {
+    method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrfToken },
+  });
+}

@@ -11,7 +11,7 @@ import acceptMark from './assets/invite-accept.svg';
 import add from './assets/member-add.svg';
 import home from './assets/member-home.svg';
 import people from './assets/member-people.svg';
-import { answerInvitation, promoteMember, readInvitation, readMembers, sendInvitation } from './members.js';
+import { answerInvitation, promoteMember, readInvitation, readMembers, removeMember, sendInvitation } from './members.js';
 import { SentInvitations } from './SentInvitations.jsx';
 import { MemberSection } from './MemberSection.jsx';
 import './members.css';
@@ -37,6 +37,7 @@ export function MemberWorkspace({ house: current, userId, displayName, csrfToken
   const [view, setView] = useState('list');
   const [recipient, setRecipient] = useState('');
   const [promotion, setPromotion] = useState(null);
+  const [removal, setRemoval] = useState(null);
   const [notice, setNotice] = useState('');
   const [members, setMembers] = useState(null);
   const [error, setError] = useState('');
@@ -53,6 +54,16 @@ export function MemberWorkspace({ house: current, userId, displayName, csrfToken
     });
     return () => request.abort();
   }, [current.id, onExpired, attempt, revision]);
+
+  if (removal && current.canEdit) {
+    return <RemoveMember house={current} member={removal} csrfToken={csrfToken} onExpired={onExpired}
+      onHome={onBack} onCancel={() => setRemoval(null)} onRemoved={() => {
+        setMembers(items => items?.filter(member => member.userId !== removal.userId));
+        setRemoval(null);
+        setNotice('Acesso do morador encerrado.');
+        setAttempt(count => count + 1);
+      }} />;
+  }
 
   if (promotion && current.canEdit) {
     return <PromoteMember house={current} member={promotion} csrfToken={csrfToken} onExpired={onExpired}
@@ -112,7 +123,13 @@ export function MemberWorkspace({ house: current, userId, displayName, csrfToken
               onClick={() => { setNotice(''); setPromotion(member); }}>
               {details}<img src={chevron} width="18" height="18" alt="" />
             </button>
-          ) : details}</li>;
+          ) : details}
+            {current.canEdit && member.userId !== userId && member.role !== 'CREATOR_RESIDENT' && (
+              <button type="button" className="quiet-action member-remove-action"
+                aria-label={'Remover ' + member.displayName}
+                onClick={() => { setNotice(''); setRemoval(member); }}>Remover</button>
+            )}
+          </li>;
         })}
       </ul>
     )}
@@ -287,6 +304,42 @@ function PromoteMember({ house, member, csrfToken, onExpired, onHome, onCancel, 
         <button className="primary house-secondary" type="button" onClick={onCancel} disabled={busy}>
           Voltar a moradores
         </button>
+      </div>
+    </div>
+  </MemberSection>;
+}
+function RemoveMember({ house, member, csrfToken, onExpired, onHome, onCancel, onRemoved }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function confirm() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await removeMember(house.id, member.userId, csrfToken);
+      if (result === null) onExpired();
+      else onRemoved();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <MemberSection house={house} busy={busy} onHome={onHome} onMembers={onCancel}
+    title={'Remover ' + member.displayName + '?'} subtitle="O acesso desta pessoa à casa será encerrado.">
+    <div className="resend-layout">
+      <section className="invite-declined-note">
+        <h2>A casa continua disponível</h2>
+        <p>Os demais moradores mantêm acesso aos dados. Para voltar, esta pessoa precisará aceitar um novo convite.</p>
+      </section>
+      <div className="resend-actions">
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" type="button" onClick={confirm} disabled={busy}>
+          {busy ? 'Removendo…' : 'Confirmar remoção'}
+        </button>
+        <button className="primary house-secondary" type="button" onClick={onCancel} disabled={busy}>Cancelar</button>
       </div>
     </div>
   </MemberSection>;

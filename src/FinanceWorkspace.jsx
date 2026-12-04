@@ -4,6 +4,7 @@ import home from './assets/shopping-remove-home.svg';
 import bag from './assets/shopping-remove-bag.svg';
 import people from './assets/shopping-remove-people.svg';
 import taskIcon from './assets/task-navigation.svg';
+import { FinanceSummary } from './FinanceSummary.jsx';
 import { readMembers } from './members.js';
 import './finance.css';
 
@@ -29,11 +30,12 @@ async function requestExpense(houseId, { signal, csrfToken, expenseId, data, pay
   return method === 'GET' ? { items: body, timeZone: response.headers.get('X-House-Time-Zone') || 'America/Fortaleza' } : body;
 }
 
-export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
+export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, revision, onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
   const [expenses, setExpenses] = useState(null);
   const [members, setMembers] = useState(null);
   const [form, setForm] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [showSummary, setShowSummary] = useState(false);
   const [paymentView, setPaymentView] = useState(null);
   const [timeZone, setTimeZone] = useState('America/Fortaleza');
   const [error, setError] = useState('');
@@ -69,6 +71,7 @@ export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, o
   const monthExpenses = expenses?.filter(expense => expense.dueOn?.startsWith(month)) ?? [];
 
   function showList() {
+    setShowSummary(false);
     setForm(null);
     setActiveId(null);
     setPaymentView(null);
@@ -110,11 +113,14 @@ export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, o
       </nav>
     </aside>
     <div className="shopping-content">
-      <p className="shopping-remove-section">{form || active ? <button type="button" onClick={showList}>Financeiro</button> : 'Financeiro'}</p>
+      <p className="shopping-remove-section">{form || active || showSummary ? <button type="button" onClick={showList}>Financeiro</button> : 'Financeiro'}</p>
       {error ? <>
         <p className="error" role="alert">{error}</p>
         <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
-      </> : form && members ? <ExpenseForm initial={form.expense} members={members} onCancel={() => setForm(null)}
+      </> : showSummary && names.size > 0 ? (
+        <FinanceSummary house={house} initialMonth={month} names={names} userId={userId} revision={revision + attempt}
+          memberRevision={memberRevision} onBack={showList} onExpired={onExpired} />
+      ) : form && members ? <ExpenseForm initial={form.expense} members={members} onCancel={() => setForm(null)}
         save={async data => {
           const expense = await requestExpense(house.id, { data, csrfToken, expenseId: form.expense?.id });
           if (!expense) return onExpired();
@@ -137,6 +143,7 @@ export function FinanceWorkspace({ house, csrfToken, memberRevision, revision, o
               <span>{label}</span><strong>{monthExpenses.filter(expense => expense.dueStatus === status).length}</strong>
             </div>)}
           </div>
+          <button type="button" className="shopping-remove-action finance-summary-entry" onClick={() => setShowSummary(true)}>Renda e rateio</button>
           <section className="shopping-group finance-expenses" aria-labelledby="finance-expenses-title">
             <h2 id="finance-expenses-title">Lançamentos da casa</h2>
             {expenses.length ? <ul>{expenses.map(expense => <li key={expense.id}>

@@ -116,7 +116,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
   }, [selectedId, selectionAttempt, onExpired]);
 
   if (viewingFinance && active?.canEdit) {
-    return <FinanceWorkspace key={active.id} house={active} csrfToken={csrfToken} memberRevision={memberRevision} revision={financeRevision}
+    return <FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken} memberRevision={memberRevision} revision={financeRevision}
       onHome={() => setViewingFinance(false)} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
       onShopping={() => { setViewingFinance(false); setViewingShopping(true); }}
       onTasks={() => { setViewingFinance(false); setViewingTasks(true); }}

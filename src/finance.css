@@ -35,3 +35,29 @@
   .finance-payment-actions { display: grid; gap: 12px; grid-column: 1; grid-row: 1; }
   .finance-payment-grid .shopping-remove-warning { grid-column: 2; grid-row: 1; }
 }
+
+.finance-summary-entry { margin-top: 14px; }
+.finance-month { display: grid; gap: 5px; max-width: 245px; color: #182e29; font-weight: 600; font-size: 13px; }
+.finance-month input { height: 42px; padding: 0 12px; border: 1px solid #d9ded5; border-radius: 11px; background: white; color: inherit; font: inherit; font-weight: 400; }
+.finance-summary-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin: 16px 0 22px; }
+.finance-summary-totals div { border: 1px solid #d9ded5; border-radius: 14px; background: white; padding: 12px; }
+.finance-summary-totals dt { color: #596960; font-size: 13px; }
+.finance-summary-totals dd { margin: 5px 0 0; font-size: 16px; font-weight: 700; }
+.finance-summary-columns, .finance-allocation-cards { display: grid; gap: 12px; }
+.finance-summary .finance-incomes { margin: 0; }
+.finance-summary h2 { margin: 0 0 10px; color: #182e29; font-size: 16px; text-transform: none; letter-spacing: normal; }
+.finance-summary .finance-incomes li { min-height: 56px; }
+.finance-summary-pending { order: -1; }
+.finance-allocations { margin: 24px 0; }
+.finance-allocation-cards article { min-width: 0; border-radius: 14px; padding: 14px; background: #e6ede5; }
+.finance-allocation-cards article:first-child { background: #153d33; color: white; }
+.finance-allocation-cards h3 { margin: 0 0 10px; font-size: 14px; }
+.finance-allocation-cards dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; margin: 0; font-size: 13px; }
+.finance-allocation-cards dd { margin: 0; font-weight: 650; text-align: right; }
+.finance-summary-back { min-height: 52px; margin-top: 12px; }
+@media (min-width: 780px) {
+  .finance-summary-entry, .finance-summary-back { width: min(320px, 100%); }
+  .finance-summary-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 412px); align-items: start; gap: 24px; }
+  .finance-summary-pending { order: 0; }
+  .finance-allocation-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

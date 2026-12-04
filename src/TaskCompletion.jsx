@@ -17,7 +17,7 @@ function frequency(task) {
   return 'A cada ' + days + ' dias';
 }
 
-export function TaskCompletion({ house, csrfToken, task, today, assignees, onBack, onCompleted, onReopened, onExpired, canComplete }) {
+export function TaskCompletion({ house, csrfToken, task, today, assignees, onBack, onEdit, onCompleted, onReopened, onExpired, canComplete }) {
   const [date, setDate] = useState(today);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
@@ -77,6 +77,7 @@ export function TaskCompletion({ house, csrfToken, task, today, assignees, onBac
         </>}
       </fieldset>
     </form>
+    {canComplete && <button type="button" className="shopping-remove-action task-undo" disabled={busy} onClick={onEdit}>Editar tarefa</button>}
     {canComplete && task.lastCompletionId && <UndoTask house={house} csrfToken={csrfToken} task={task} completionId={task.lastCompletionId}
       onReopened={onReopened} onExpired={onExpired} disabled={busy} />}
   </>;

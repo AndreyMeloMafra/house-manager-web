@@ -41,3 +41,12 @@ export async function reopenTask(houseId, taskId, completionId, csrfToken) {
   const response = await request(path, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } });
   return response ? response.json() : null;
 }
+
+export async function updateTask(houseId, task, data, csrfToken) {
+  const response = await request(taskPath(houseId) + '/' + encodeURIComponent(task.id), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'If-Match': '"' + task.version + '"' },
+    body: JSON.stringify(data),
+  });
+  return response ? response.json() : null;
+}

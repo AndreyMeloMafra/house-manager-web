@@ -8,6 +8,7 @@ import houseHeader from './assets/house-header.svg';
 import housePlus from './assets/house-plus.svg';
 import { createHouse, deleteHouse, loadHouse, loadHouses, updateHouse } from './houses.js';
 import { useHouseSync } from './useHouseSync.js';
+import { ShoppingWorkspace } from './ShoppingWorkspace.jsx';
 import { MemberWorkspace } from './MemberWorkspace.jsx';
 
 function address(house) {
@@ -26,10 +27,14 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setSelectionError('');
     setSelectedId(id);
     setViewingMembers(false);
+    setViewingShopping(false);
   }
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const [viewingMembers, setViewingMembers] = useState(false);
+  const [viewingShopping, setViewingShopping] = useState(false);
+  const [shoppingRevision, setShoppingRevision] = useState(0);
+  const invalidateShopping = useCallback(() => setShoppingRevision(revision => revision + 1), []);
   const [memberRevision, setMemberRevision] = useState(0);
   const invalidateMembers = useCallback(() => setMemberRevision(revision => revision + 1), []);
   const [deleting, setDeleting] = useState(null);
@@ -69,7 +74,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setEditing(current => current && available(current.id) ? current : null);
     setDeleting(current => current && available(current.id) ? current : null);
   }, []);
-  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked);
+  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,6 +104,15 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     });
     return () => controller.abort();
   }, [selectedId, selectionAttempt, onExpired]);
+
+  if (viewingShopping && active) {
+    return <ShoppingWorkspace key={active.id} house={active} displayName={displayName} csrfToken={csrfToken}
+      revision={shoppingRevision} syncWarning={syncWarning} onBack={() => setViewingShopping(false)}
+      onMembers={() => {
+        setViewingShopping(false);
+        setViewingMembers(true);
+      }} onLogout={onLogout} onExpired={onExpired} />;
+  }
 
   if (viewingMembers && active) {
     return <MemberWorkspace key={active.id} house={active} userId={userId} displayName={displayName} csrfToken={csrfToken} revision={memberRevision} syncWarning={syncWarning}
@@ -183,6 +197,9 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
               </div>
               <button className="primary house-secondary" type="button" onClick={() => setViewingMembers(true)}>
                 Moradores
+              </button>
+              <button className="primary house-secondary" type="button" onClick={() => setViewingShopping(true)}>
+                Compras
               </button>
               {(active.canEdit || active.canDelete) && (
                 <section className="house-settings" aria-labelledby="house-settings-heading">

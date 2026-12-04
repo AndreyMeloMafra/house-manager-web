@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import brand from './assets/house-header.svg';
 import chevron from './assets/house-chevron.svg';
-import home from './assets/member-home.svg';
-import people from './assets/member-people.svg';
+import { MemberSection } from './MemberSection.jsx';
 import { readSentInvitations, resendInvitation } from './members.js';
 
 function stateLabel(invitation) {
@@ -59,24 +57,9 @@ export function SentInvitations({ house, csrfToken, onExpired, onBack, onHome, o
     }
   }
 
-  return <main className="frame sent-invitations-page">
-    <aside className="sent-invitations-sidebar">
-      <header className="brand"><span className="brand-mark"><img src={brand} width="20" height="20" alt="" /></span>
-        <div className="house-header-name"><strong>{house.name}</strong><small>House Manager</small></div>
-      </header>
-      <nav className="member-navigation" aria-label="Navegação da casa">
-        <button type="button" onClick={onHome} disabled={busy}><img src={home} width="20" height="20" alt="" />Início</button>
-        <button type="button" onClick={onBack} disabled={busy} aria-current="page">
-          <span className="member-nav-mark"><img src={people} width="20" height="20" alt="" /></span>Moradores
-        </button>
-      </nav>
-    </aside>
-
-    <div className="sent-invitations-content">
-      <p className="invite-declined-section">Moradores</p>
-      <h1>{selected ? 'Reenviar convite' : 'Convites da casa'}</h1>
-      <p className="houses-intro">{selected ? selected.recipientEmail : 'Acompanhe os convites enviados por e-mail.'}</p>
-
+  return <MemberSection house={house} busy={busy} onHome={onHome} onMembers={onBack}
+    title={selected ? 'Reenviar convite' : 'Convites da casa'}
+    subtitle={selected ? selected.recipientEmail : 'Acompanhe os convites enviados por e-mail.'}>
       {selected ? (
         <div className="resend-layout">
           <section className="invite-declined-note">
@@ -123,6 +106,5 @@ export function SentInvitations({ house, csrfToken, onExpired, onBack, onHome, o
           <button className="primary sent-invite-new" type="button" onClick={onCreate}>Convidar morador</button>
         </section>
       )}
-    </div>
-  </main>;
+  </MemberSection>;
 }

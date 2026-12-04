@@ -14,7 +14,7 @@ function address(house) {
   return [house.street, house.number, house.complement].filter(Boolean).join(', ');
 }
 
-export function HouseWorkspace({ displayName, csrfToken, onExpired, onLogout, loggingOut, sessionError }) {
+export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLogout, loggingOut, sessionError }) {
   const [houses, setHouses] = useState(null);
   const [active, setActive] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
@@ -30,6 +30,8 @@ export function HouseWorkspace({ displayName, csrfToken, onExpired, onLogout, lo
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const [viewingMembers, setViewingMembers] = useState(false);
+  const [memberRevision, setMemberRevision] = useState(0);
+  const invalidateMembers = useCallback(() => setMemberRevision(revision => revision + 1), []);
   const [deleting, setDeleting] = useState(null);
   const [loadingError, setLoadingError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -63,7 +65,7 @@ export function HouseWorkspace({ displayName, csrfToken, onExpired, onLogout, lo
     setEditing(current => current && available(current.id) ? current : null);
     setDeleting(current => current && available(current.id) ? current : null);
   }, []);
-  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync);
+  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -95,7 +97,7 @@ export function HouseWorkspace({ displayName, csrfToken, onExpired, onLogout, lo
   }, [selectedId, selectionAttempt, onExpired]);
 
   if (viewingMembers && active) {
-    return <MemberWorkspace house={active} displayName={displayName} csrfToken={csrfToken}
+    return <MemberWorkspace key={active.id} house={active} userId={userId} displayName={displayName} csrfToken={csrfToken} revision={memberRevision} syncWarning={syncWarning}
       onBack={() => setViewingMembers(false)} onExpired={onExpired} />;
   }
 

@@ -48,3 +48,7 @@ O backend salva a audiência do evento de exclusão na mesma transação que rem
 ## Teste manual de reenvio
 
 Na porta 8081, abra **Moradores → Ver convites enviados**. Escolha um convite pendente ou expirado e confirme **Reenviar convite**. Confira a chegada de um novo e-mail. Na conta do destinatário, o link anterior deve estar indisponível e o novo deve mostrar a opção de aceite. Se o envio falhar, o aplicativo informa o erro e o convite anterior conserva seu estado.
+
+## Teste manual de permissões
+
+Na porta 8081, entre como Morador ou Morador criador e abra **Moradores**. Selecione outro participante com papel **Morador infantil** e confirme a promoção a **Morador**. Em outra sessão conectada à mesma casa, mantenha a lista **Moradores** aberta e confira a atualização do papel sem recarregar.

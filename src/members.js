@@ -38,3 +38,10 @@ export function resendInvitation(houseId, invitationId, csrfToken) {
     method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken },
   });
 }
+export function promoteMember(houseId, userId, csrfToken) {
+  return request('/houses/' + encodeURIComponent(houseId) + '/members/' + encodeURIComponent(userId) + '/role', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    body: JSON.stringify({ role: 'RESIDENT' }),
+  });
+}

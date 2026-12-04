@@ -109,7 +109,7 @@ function App() {
       onClose={clearInvite} onLogout={logout} />;
   }
   if (session) {
-    return <HouseWorkspace key={session.userId} displayName={session.displayName} csrfToken={session.csrfToken}
+    return <HouseWorkspace key={session.userId} userId={session.userId} displayName={session.displayName} csrfToken={session.csrfToken}
       onExpired={onExpired} onLogout={logout} loggingOut={busy} sessionError={error} />;
   }
 

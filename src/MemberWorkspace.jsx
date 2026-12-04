@@ -11,8 +11,9 @@ import acceptMark from './assets/invite-accept.svg';
 import add from './assets/member-add.svg';
 import home from './assets/member-home.svg';
 import people from './assets/member-people.svg';
-import { answerInvitation, readInvitation, readMembers, sendInvitation } from './members.js';
+import { answerInvitation, promoteMember, readInvitation, readMembers, sendInvitation } from './members.js';
 import { SentInvitations } from './SentInvitations.jsx';
+import { MemberSection } from './MemberSection.jsx';
 import './members.css';
 
 const roleNames = {
@@ -32,9 +33,11 @@ function GreenPanel({ icon, size }) {
   </span></div>;
 }
 
-export function MemberWorkspace({ house: current, displayName, csrfToken, onBack, onExpired }) {
+export function MemberWorkspace({ house: current, userId, displayName, csrfToken, onBack, onExpired, revision, syncWarning }) {
   const [view, setView] = useState('list');
   const [recipient, setRecipient] = useState('');
+  const [promotion, setPromotion] = useState(null);
+  const [notice, setNotice] = useState('');
   const [members, setMembers] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -49,7 +52,17 @@ export function MemberWorkspace({ house: current, displayName, csrfToken, onBack
       if (!request.signal.aborted) setError(failure.message);
     });
     return () => request.abort();
-  }, [current.id, onExpired, attempt]);
+  }, [current.id, onExpired, attempt, revision]);
+
+  if (promotion && current.canEdit) {
+    return <PromoteMember house={current} member={promotion} csrfToken={csrfToken} onExpired={onExpired}
+      onHome={onBack} onCancel={() => setPromotion(null)} onChanged={changed => {
+        setMembers(items => items?.map(member => member.userId === changed.userId ? changed : member));
+        setPromotion(null);
+        setNotice('Papel alterado para Morador.');
+        setAttempt(count => count + 1);
+      }} />;
+  }
 
   if (view === 'sent-list' && current.canEdit) {
     return <SentInvitations house={current} csrfToken={csrfToken} onExpired={onExpired}
@@ -83,15 +96,24 @@ export function MemberWorkspace({ house: current, displayName, csrfToken, onBack
     </header>
     <h1>Moradores</h1>
     <p className="houses-intro">Veja quem participa da {current.name}.</p>
+    {syncWarning ? <p className="error">{syncWarning}</p> : notice && <p className="house-notice" role="status">{notice}</p>}
     {error ? <div className="members-rows"><p role="alert" className="error">{error}</p>
       <button type="button" className="quiet-action" onClick={() => { setError(''); setAttempt(n => n + 1); }}>
         Tentar novamente
       </button></div> : members === null ? <p className="loading" role="status">Carregando moradores…</p> : (
       <ul className="members-rows">
-        {members.map(member => <li key={member.userId}>
-          <span className="member-avatar" aria-hidden="true">{initials(member.displayName)}</span>
-          <span><strong>{member.displayName}</strong><small>{roleNames[member.role]}</small></span>
-        </li>)}
+        {members.map(member => {
+          const details = <>
+            <span className="member-avatar" aria-hidden="true">{initials(member.displayName)}</span>
+            <span><strong>{member.displayName}</strong><small>{roleNames[member.role]}</small></span>
+          </>;
+          return <li key={member.userId}>{current.canEdit && member.userId !== userId && member.role === 'CHILD_RESIDENT' ? (
+            <button className="member-role-row" type="button" aria-label={'Alterar permissões de ' + member.displayName}
+              onClick={() => { setNotice(''); setPromotion(member); }}>
+              {details}<img src={chevron} width="18" height="18" alt="" />
+            </button>
+          ) : details}</li>;
+        })}
       </ul>
     )}
     {current.canEdit && <button type="button" className="primary member-invite-action" onClick={() => setView('invite')}>
@@ -229,4 +251,43 @@ export function InvitationReply({ id, csrfToken, onExpired, onClose, onLogout })
       </div>
     ) : <p className="loading" role="status">Carregando convite…</p>}
   </main>;
+}
+
+function PromoteMember({ house, member, csrfToken, onExpired, onHome, onCancel, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function confirm() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await promoteMember(house.id, member.userId, csrfToken);
+      if (updated === null) onExpired();
+      else onChanged(updated);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <MemberSection house={house} busy={busy} onHome={onHome} onMembers={onCancel}
+    title="Alterar permissões" subtitle={member.displayName}>
+    <div className="resend-layout">
+      <section className="invite-declined-note">
+        <h2>Promover a Morador</h2>
+        <p>O papel atual é Morador infantil. Como Morador, esta pessoa poderá convidar moradores e gerenciar permissões.</p>
+      </section>
+      <div className="resend-actions">
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" type="button" onClick={confirm} disabled={busy}>
+          {busy ? 'Salvando…' : 'Confirmar alteração'}
+        </button>
+        <button className="primary house-secondary" type="button" onClick={onCancel} disabled={busy}>
+          Voltar a moradores
+        </button>
+      </div>
+    </div>
+  </MemberSection>;
 }

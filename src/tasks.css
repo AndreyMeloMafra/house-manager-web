@@ -1,0 +1,36 @@
+.task-house-selection { display: none; }
+.task-form { max-width: 680px; }
+.task-form-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2.85fr); gap: 13px; }
+.task-form select { display: block; width: 100%; height: 52px; margin-top: 8px; padding: 0 13px; border: 1px solid #d9ded5; border-radius: 13px; background: white; color: #182e29; font: inherit; font-weight: 400; }
+.task-assignees { display: grid; gap: 8px; }
+.task-assignees strong { font-size: 13px; font-weight: 600; }
+.task-assignees small { color: #596960; font-size: 12px; }
+.task-assignees p { margin: 0; font-size: 13px; }
+.task-assignee-options { display: grid; gap: 4px; }
+.task-assignee-options:empty { display: none; }
+.task-assignee-options label { display: flex; gap: 12px; align-items: center; min-height: 38px; border: 1px solid #d9ded5; border-radius: 10px; padding: 6px 11px; background: #fff; font-size: 14px; cursor: pointer; }
+.task-form .task-assignee-options input[type=checkbox] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.task-checkbox { display: grid; place-items: center; border: 1px solid #d9ded5; border-radius: 5px; width: 20px; height: 20px; }
+.task-checkbox img { visibility: hidden; }
+.task-assignee-options input:checked + .task-checkbox { border-color: #235a48; background: #e6ede5; }
+.task-assignee-options input:checked + .task-checkbox img { visibility: visible; }
+.task-assignee-options input:focus-visible + .task-checkbox { outline: 2px solid #235a48; outline-offset: 2px; }
+.task-due { justify-self: start; padding: 0; }
+.task-notes { margin-top: 18px; }
+.task-page .task-filters { gap: 8px; }
+.task-page .task-filters button { min-width: 0; padding: 0 9px; height: 38px; white-space: nowrap; }
+.task-page .task-list ul { gap: 11px; }
+.task-page .task-list li { min-height: 69px; }
+.task-page .shopping-add { margin-top: 24px; }
+@media (max-width: 369px) {
+  .task-page .task-filters { flex-wrap: wrap; }
+}
+@media (min-width: 780px) {
+  .task-page .shopping-sidebar .shopping-identity { display: none; }
+  .task-house-selection { display: flex; align-items: center; gap: 10px; min-height: 62px; border-radius: 14px; border: 0; padding: 10px 12px; background: #e6ede5; color: #182e29; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .task-house-selection small { display: block; color: #596960; font-size: 11px; margin-top: 3px; }
+  .task-form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .task-form select { height: 48px; }
+  .task-page .task-filters button { min-width: 156px; padding: 0 18px; font-size: 12px; }
+  .task-page .shopping-content .shopping-add { margin-top: 0; min-width: 160px; }
+}

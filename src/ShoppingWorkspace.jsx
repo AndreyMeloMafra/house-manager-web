@@ -6,6 +6,7 @@ import people from './assets/member-people.svg';
 import plus from './assets/shopping-plus.svg';
 import bag from './assets/shopping-bag.svg';
 import check from './assets/shopping-check.svg';
+import tasksIcon from './assets/task-navigation.svg';
 import removalMark from './assets/shopping-remove-mark.svg';
 import removalHome from './assets/shopping-remove-home.svg';
 import removalBag from './assets/shopping-remove-bag.svg';
@@ -13,7 +14,7 @@ import removalPeople from './assets/shopping-remove-people.svg';
 import { addShoppingItem, deleteShoppingItem, loadShopping, updateShoppingItem } from './shopping.js';
 import './shopping.css';
 
-export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onBack, onHouseSelection, onMembers, onLogout, onExpired }) {
+export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onBack, onHouseSelection, onTasks, onMembers, onLogout, onExpired }) {
   const [editing, setEditing] = useState(null);
   const [removal, setRemoval] = useState(null);
   const [selectingRemoval, setSelectingRemoval] = useState(false);
@@ -169,6 +170,7 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
           setRemoval(null);
           setSelectingRemoval(false);
         }}><img src={confirmation ? removalBag : bag} alt="" />Compras</button>
+        <button type="button" disabled={removing} onClick={onTasks}><img src={tasksIcon} alt="" />Tarefas</button>
         <button type="button" disabled={removing} onClick={onMembers}><img src={confirmation ? removalPeople : people} alt="" />Moradores</button>
       </nav>
       <button className="shopping-account" type="button" onClick={onLogout} aria-label="Sair"><span>{initials}</span>{displayName.split(' ')[0]}</button>

@@ -177,7 +177,7 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
           disabled={quickTaskId !== null} onClick={() => void quickComplete(task)}>
           <span role="img" aria-label="Em aberto" />
         </button>
-      ) : <span className="shopping-status-marker" role="img" aria-label={task.status === 'COMPLETED' ? 'Concluída' : 'Em aberto'}>
+      ) : <span className={'shopping-status-marker' + (task.status === 'COMPLETED' ? ' task-done-marker' : '')} role="img" aria-label={task.status === 'COMPLETED' ? 'Concluída' : 'Em aberto'}>
         {task.status === 'COMPLETED' && <img src={completedIcon} width="17" height="17" alt="" />}
       </span>}
       <div className="shopping-item-text">
@@ -271,15 +271,12 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
         </>}
         {memberError && !taskError && <p className="error" role="status">Não foi possível atualizar os nomes dos responsáveis.</p>}
         {tasks === null ? !taskError && <p role="status">Carregando tarefas…</p> : <>
-          <section className="shopping-group task-list" aria-label={scopes.find(([value]) => value === scope)[1]}>
-            {openTasks.length ? <ul>{openTasks.map(renderTask)}</ul>
-              : <p className="shopping-intro task-empty" role="status">{emptyMessages[scope]}</p>}
-          </section>
-          <details className="shopping-group task-list task-completed-list">
-            <summary>Tarefas concluídas</summary>
-            {completedTasks.length ? <ul>{completedTasks.map(renderTask)}</ul>
-              : <p className="shopping-intro">Nenhuma tarefa concluída nesta lista.</p>}
-          </details>
+          <div className="task-status-sections">
+            <TaskStatusSection id="open-tasks" title="Tarefas a fazer" items={openTasks}
+              empty={emptyMessages[scope]} renderTask={renderTask} />
+            <TaskStatusSection id="completed-tasks" title="Tarefas concluídas" items={completedTasks}
+              empty="Nenhuma tarefa concluída nesta lista." renderTask={renderTask} />
+          </div>
         </>}
         {house.canEdit && <button className="primary shopping-add" type="button" disabled={quickTaskId !== null} onClick={() => {
           setNotice('');
@@ -288,6 +285,13 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
       </>}
     </div>
   </main>;
+}
+
+function TaskStatusSection({ id, title, items, empty, renderTask }) {
+  return <section className="shopping-group task-list task-status-section" aria-labelledby={id}>
+    <h2 id={id}>{title} <span className="task-status-count">{items.length}</span></h2>
+    {items.length ? <ul>{items.map(renderTask)}</ul> : <p className="task-empty">{empty}</p>}
+  </section>;
 }
 
 function TaskDeleteDialog({ task, houseId, csrfToken, onCancel, onDeleted, onConflict, onExpired }) {

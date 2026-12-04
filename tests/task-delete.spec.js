@@ -27,7 +27,7 @@ for (const width of [390, 1440]) {
       await client.route(path + '/tasks?scope=*', route => route.fulfill({ json: [target, retained].filter(Boolean) }));
       await client.goto('/');
       await client.getByRole('button', { name: 'Tarefas', exact: true }).click();
-      if (done) await client.getByText('Tarefas concluídas', { exact: true }).click();
+
       await expect(client.getByRole('button', { name: 'Limpar fogão', exact: true })).toBeVisible();
     }
     await expect.poll(() => sockets.size).toBe(2);

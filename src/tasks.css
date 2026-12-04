@@ -89,5 +89,10 @@
 .task-quick-complete:focus-visible { outline: 2px solid #235a48; outline-offset: 2px; border-radius: 8px; }
 .task-quick-complete:hover:not(:disabled) span, .task-quick-complete[aria-busy=true] span { background: #e6ede5; border-color: #235a48; }
 
-.task-completed-list summary { margin-bottom: 12px; color: #235a48; font-size: 14px; font-weight: 650; cursor: pointer; }
-.task-completed-list .shopping-status-marker { background: #e6ede5; }
+
+.task-status-sections { display: grid; gap: 28px; margin-bottom: 28px; }
+.task-page .task-status-section { margin: 0; }
+.task-page .task-status-section h2 { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; color: #182e29; font-size: 16px; margin-bottom: 12px; }
+.task-status-count { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 2px 6px; border-radius: 999px; background: #e6ede5; color: #235a48; font-size: 12px; }
+.task-page .task-status-section .task-empty { margin: 0; color: #596960; font-size: 14px; }
+.task-done-marker { background: #e6ede5; }

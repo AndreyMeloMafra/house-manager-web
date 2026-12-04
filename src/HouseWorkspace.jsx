@@ -8,6 +8,7 @@ import houseHeader from './assets/house-header.svg';
 import housePlus from './assets/house-plus.svg';
 import { createHouse, deleteHouse, loadHouse, loadHouses, updateHouse } from './houses.js';
 import { useHouseSync } from './useHouseSync.js';
+import { MaintenanceWorkspace } from './MaintenanceWorkspace.jsx';
 import { FinanceWorkspace } from './FinanceWorkspace.jsx';
 import { TaskWorkspace } from './TaskWorkspace.jsx';
 import { ShoppingWorkspace } from './ShoppingWorkspace.jsx';
@@ -32,11 +33,15 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setViewingShopping(false);
     setViewingTasks(false);
     setViewingFinance(false);
+    setViewingMaintenance(false);
   }
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const [viewingMembers, setViewingMembers] = useState(false);
   const [viewingShopping, setViewingShopping] = useState(false);
+  const [viewingMaintenance, setViewingMaintenance] = useState(false);
+  const [maintenanceRevision, setMaintenanceRevision] = useState(0);
+  const invalidateMaintenance = useCallback(() => setMaintenanceRevision(revision => revision + 1), []);
   const [viewingFinance, setViewingFinance] = useState(false);
   const [financeRevision, setFinanceRevision] = useState(0);
   const [incomeRevisions, setIncomeRevisions] = useState({});
@@ -88,7 +93,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setEditing(current => current && available(current.id) ? current : null);
     setDeleting(current => current && available(current.id) ? current : null);
   }, []);
-  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping, invalidateTasks, invalidateFinance, invalidateIncome);
+  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync, invalidateMembers, userId, onAccessRevoked, invalidateShopping, invalidateTasks, invalidateFinance, invalidateIncome, invalidateMaintenance);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -118,6 +123,15 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     });
     return () => controller.abort();
   }, [selectedId, selectionAttempt, onExpired]);
+
+  if (viewingMaintenance && active) {
+    return <MaintenanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
+      revision={maintenanceRevision} memberRevision={memberRevision}
+      onHome={() => setViewingMaintenance(false)} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
+      onShopping={() => { setViewingMaintenance(false); setViewingShopping(true); }}
+      onTasks={() => { setViewingMaintenance(false); setViewingTasks(true); }}
+      onMembers={() => { setViewingMaintenance(false); setViewingMembers(true); }} />;
+  }
 
   if (viewingFinance && active?.canEdit) {
     return <FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken} memberRevision={memberRevision} revision={financeRevision} incomeRevisions={incomeRevisions}
@@ -246,6 +260,9 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
               {active.canEdit && <button className="primary house-secondary" type="button" onClick={() => setViewingFinance(true)}>
                 Financeiro
               </button>}
+              <button className="primary house-secondary" type="button" onClick={() => setViewingMaintenance(true)}>
+                Manutenções
+              </button>
               {(active.canEdit || active.canDelete) && (
                 <section className="house-settings" aria-labelledby="house-settings-heading">
                   <h2 id="house-settings-heading">Configurações</h2>

@@ -19,6 +19,7 @@ test('cria a primeira casa só com o nome e abre a casa ativa', async ({ page })
     return route.fulfill({ status: 201, json: house });
   });
 
+  await page.route('**/api/v1/houses/*', route => route.fulfill({ json: houses[0] }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Criar casa' }).click();
   const name = page.getByRole('textbox', { name: 'Nome da casa' });
@@ -29,7 +30,7 @@ test('cria a primeira casa só com o nome e abre a casa ativa', async ({ page })
   await expect(name).toBeFocused();
   await name.fill('Casa do Ipê');
   await page.getByRole('button', { name: 'Criar casa' }).click();
-  await expect(page.getByRole('status')).toHaveText('Casa criada com sucesso.');
+  await expect(page.getByText('Casa criada com sucesso.', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Casa do Ipê' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Casa do Ipê' })).toBeVisible();

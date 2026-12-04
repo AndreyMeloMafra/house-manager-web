@@ -7,9 +7,31 @@ import brand from './assets/brand-home.svg';
 import home from './assets/hero-home.svg';
 import lock from './assets/lock.svg';
 import { HouseWorkspace } from './HouseWorkspace.jsx';
+import { InvitationReply } from './MemberWorkspace.jsx';
 import './styles.css';
 
+const INVITE_KEY = 'house-manager:invitation';
+
+function pendingInvite() {
+  const url = new URL(window.location.href);
+  const id = url.searchParams.get('invite');
+  if (id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    sessionStorage.setItem(INVITE_KEY, id);
+    return id;
+  }
+  return sessionStorage.getItem(INVITE_KEY);
+}
+
 function App() {
+  const [inviteId, setInviteId] = useState(pendingInvite);
+
+  function clearInvite() {
+    sessionStorage.removeItem(INVITE_KEY);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('invite');
+    window.history.replaceState(null, '', url);
+    setInviteId(null);
+  }
   const [session, setSession] = useState(undefined);
   const [error, setError] = useState(() =>
     new URLSearchParams(window.location.search).has('loginError')
@@ -82,6 +104,10 @@ function App() {
     }
   }
 
+  if (session && inviteId) {
+    return <InvitationReply id={inviteId} csrfToken={session.csrfToken} onExpired={onExpired}
+      onClose={clearInvite} onLogout={logout} />;
+  }
   if (session) {
     return <HouseWorkspace key={session.userId} displayName={session.displayName} csrfToken={session.csrfToken}
       onExpired={onExpired} onLogout={logout} loggingOut={busy} sessionError={error} />;

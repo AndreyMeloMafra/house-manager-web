@@ -1,14 +1,69 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import back from './assets/back.svg';
-import { createHouse, loadHouses } from './houses.js';
+import brand from './assets/brand-home.svg';
+import houseAddress from './assets/house-address.svg';
+import houseCard from './assets/house-card.svg';
+import houseChevron from './assets/house-chevron.svg';
+import houseHeader from './assets/house-header.svg';
+import housePlus from './assets/house-plus.svg';
+import { createHouse, deleteHouse, loadHouse, loadHouses, updateHouse } from './houses.js';
+import { useHouseSync } from './useHouseSync.js';
+import { MemberWorkspace } from './MemberWorkspace.jsx';
+
+function address(house) {
+  return [house.street, house.number, house.complement].filter(Boolean).join(', ');
+}
 
 export function HouseWorkspace({ displayName, csrfToken, onExpired, onLogout, loggingOut, sessionError }) {
   const [houses, setHouses] = useState(null);
   const [active, setActive] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [selectionError, setSelectionError] = useState('');
+  const [selectionAttempt, setSelectionAttempt] = useState(0);
+
+  function selectHouse(id) {
+    setActive(null);
+    setSelectionError('');
+    setSelectedId(id);
+    setViewingMembers(false);
+  }
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [viewingMembers, setViewingMembers] = useState(false);
+  const [deleting, setDeleting] = useState(null);
   const [loadingError, setLoadingError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
+  const receiveHouse = useCallback(house => {
+    const newest = value => !value || value.version <= house.version ? house : value;
+    setActive(current => newest(current));
+    setHouses(items => items?.map(item => item.id === house.id ? newest(item) : item));
+  }, []);
+  const unavailable = useCallback(message => {
+    setActive(null);
+    setEditing(null);
+    setSelectionError(message);
+  }, []);
+  const removeHouse = useCallback(id => {
+    setHouses(items => items?.filter(house => house.id !== id));
+    setActive(current => current?.id === id ? null : current);
+    setSelectedId(current => current === id ? null : current);
+    setEditing(current => current?.id === id ? null : current);
+    setDeleting(current => current?.id === id ? null : current);
+  }, []);
+  const onDeleted = useCallback(id => {
+    removeHouse(id);
+    setNotice('Uma casa foi removida da sua lista.');
+  }, [removeHouse]);
+  const onResync = useCallback(items => {
+    const available = id => items.some(house => house.id === id);
+    setHouses(items);
+    setActive(current => current && available(current.id) ? current : null);
+    setSelectedId(current => available(current) ? current : null);
+    setEditing(current => current && available(current.id) ? current : null);
+    setDeleting(current => current && available(current.id) ? current : null);
+  }, []);
+  const syncWarning = useHouseSync(active?.id, houses !== null, receiveHouse, onExpired, unavailable, onDeleted, onResync);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -19,20 +74,51 @@ export function HouseWorkspace({ displayName, csrfToken, onExpired, onLogout, lo
         return;
       }
       setHouses(result);
-      if (result.length === 1) setActive(result[0]);
+      if (result.length === 1) selectHouse(result[0].id);
     }).catch(error => {
       if (!controller.signal.aborted) setLoadingError(error.message);
     });
     return () => controller.abort();
   }, [attempt, onExpired]);
 
+  useEffect(() => {
+    if (selectedId === null) return;
+    const controller = new AbortController();
+    loadHouse(selectedId, controller.signal).then(house => {
+      if (controller.signal.aborted) return;
+      if (house === null) onExpired();
+      else setActive(house);
+    }).catch(error => {
+      if (!controller.signal.aborted) setSelectionError(error.message);
+    });
+    return () => controller.abort();
+  }, [selectedId, selectionAttempt, onExpired]);
+
+  if (viewingMembers && active) {
+    return <MemberWorkspace house={active} displayName={displayName} csrfToken={csrfToken}
+      onBack={() => setViewingMembers(false)} onExpired={onExpired} />;
+  }
+
+  if (editing) {
+    return <HouseForm initial={editing} csrfToken={csrfToken} onExpired={onExpired}
+      onCancel={() => {
+        setEditing(null);
+        setSelectionAttempt(value => value + 1);
+      }}
+      onSaved={house => {
+        receiveHouse(house);
+        setEditing(null);
+        setNotice('Dados da casa salvos.');
+      }} />;
+  }
+
   if (creating) {
     return (
       <HouseForm csrfToken={csrfToken} onExpired={onExpired}
         onCancel={() => setCreating(false)}
-        onCreated={house => {
+        onSaved={house => {
           setHouses([...houses, house]);
-          setActive(houses.length === 0 ? house : null);
+          selectHouse(houses.length === 0 ? house.id : null);
           setCreating(false);
           setNotice('Casa criada com sucesso.');
         }} />
@@ -40,58 +126,123 @@ export function HouseWorkspace({ displayName, csrfToken, onExpired, onLogout, lo
   }
 
   return (
-    <main className="frame houses-page">
+    <main className={active ? 'frame houses-page house-overview' : 'frame houses-page'}>
       <header className="houses-header">
-        <span>house manager</span>
-        <button className="quiet-action" type="button" onClick={onLogout} disabled={loggingOut}>
+        <div className="brand">
+          <span className="brand-mark">
+            <img src={active ? houseHeader : brand} width={active ? 20 : 19} height={active ? 20 : 19} alt="" />
+          </span>
+          <div className="house-header-name">
+            {active ? (
+              <><h2>{active.name}</h2><small>Organização da casa</small></>
+            ) : 'house manager'}
+          </div>
+        </div>
+        <button className="quiet-action" type="button" onClick={onLogout} disabled={loggingOut} title={displayName}>
           {loggingOut ? 'Saindo…' : 'Sair'}
         </button>
       </header>
-      <h1>Olá, {displayName}</h1>
+      <h1>{active ? 'Visão da casa' : 'Suas casas'}</h1>
+      <p className="houses-intro">
+        {active ? 'Dados e configurações da casa.' : houses?.length ? 'Escolha uma casa para continuar.' : ''}
+      </p>
       {sessionError && <p className="error" role="alert">{sessionError}</p>}
       {notice && <p className="house-notice" role="status">{notice}</p>}
+      {syncWarning && <p className="error">{syncWarning}</p>}
+      {deleting && <DeleteHouseDialog house={deleting} csrfToken={csrfToken} onExpired={onExpired}
+        onCancel={() => setDeleting(null)} onDeleted={() => {
+          removeHouse(deleting.id);
+          setNotice('Casa excluída.');
+        }} />}
       {loadingError ? (
-        <>
+        <div className="house-section">
           <p className="error" role="alert">{loadingError}</p>
           <button className="primary" type="button" onClick={() => {
             setLoadingError('');
             setAttempt(value => value + 1);
           }}>Tentar novamente</button>
-        </>
+        </div>
       ) : houses === null ? (
         <p className="loading" role="status">Carregando suas casas…</p>
-      ) : (
-        <section className="house-section">
+      ) : selectedId ? (
+        <section className="house-detail">
           {active ? (
             <>
-              <button className="quiet-action" type="button" onClick={() => setActive(null)}>Suas casas</button>
-              <h2>{active.name}</h2>
-              {[active.street, active.number, active.complement].some(Boolean) &&
-                <p>{[active.street, active.number, active.complement].filter(Boolean).join(', ')}</p>}
-            </>
-          ) : (
-            <>
-              <h2>Suas casas</h2>
-              {houses.length === 0 ? <p>Crie sua primeira casa para começar.</p> : (
-                <ul className="house-list">
-                  {houses.map(house => (
-                    <li key={house.id}><button type="button" onClick={() => setActive(house)}>{house.name}</button></li>
-                  ))}
-                </ul>
+              <div className="house-summary">
+                <div>
+                  <h2>Endereço da casa</h2>
+                  <p>{address(active) || 'Endereço não informado.'}</p>
+                </div>
+                <span className="house-summary-mark"><img src={houseAddress} width="20" height="20" alt="" /></span>
+              </div>
+              <button className="primary house-secondary" type="button" onClick={() => setViewingMembers(true)}>
+                Moradores
+              </button>
+              {(active.canEdit || active.canDelete) && (
+                <section className="house-settings" aria-labelledby="house-settings-heading">
+                  <h2 id="house-settings-heading">Configurações</h2>
+                  {active.canEdit && (
+                    <button className="house-setting" type="button" onClick={() => {
+                      setNotice('');
+                      setEditing(active);
+                    }}>Editar dados da casa<img src={houseChevron} width="20" height="20" alt="" /></button>
+                  )}
+                  {active.canDelete && (
+                    <button className="house-setting danger-action" type="button" onClick={() => {
+                      setNotice('');
+                      setDeleting(active);
+                    }}>Excluir casa</button>
+                  )}
+                </section>
               )}
             </>
+          ) : selectionError ? (
+            <>
+              <p className="error" role="alert">{selectionError}</p>
+              <button className="quiet-action" type="button" onClick={() => {
+                setSelectionError('');
+                setSelectionAttempt(value => value + 1);
+              }}>Tentar novamente</button>
+            </>
+          ) : <p className="loading" role="status">Carregando dados da casa…</p>}
+          <button className="primary house-secondary" type="button" onClick={() => selectHouse(null)}>
+            <img src={back} width="20" height="20" alt="" />Suas casas
+          </button>
+        </section>
+      ) : (
+        <section className="house-list-section">
+          {houses.length === 0 ? <p>Crie sua primeira casa para começar.</p> : (
+            <>
+              <h2>Casas disponíveis</h2>
+              <ul className="house-list">
+                {houses.map(house => (
+                  <li key={house.id}>
+                    <button type="button" onClick={() => selectHouse(house.id)}>
+                      <span className="house-card-mark"><img src={houseCard} width="24" height="24" alt="" /></span>
+                      <span className="house-card-text">
+                        <strong>{house.name}</strong>
+                        {address(house) && <span className="house-list-address">{address(house)}</span>}
+                      </span>
+                      <img src={houseChevron} width="20" height="20" alt="" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-          <button className="primary" type="button" onClick={() => {
+          <button className="primary house-secondary" type="button" onClick={() => {
             setNotice('');
             setCreating(true);
-          }}>Criar casa</button>
+          }}>
+            <img src={housePlus} width="20" height="20" alt="" />Criar casa
+          </button>
         </section>
       )}
     </main>
   );
 }
 
-function HouseForm({ csrfToken, onExpired, onCancel, onCreated }) {
+function HouseForm({ initial, csrfToken, onExpired, onCancel, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [missingName, setMissingName] = useState(false);
@@ -112,9 +263,10 @@ function HouseForm({ csrfToken, onExpired, onCancel, onCreated }) {
     setError('');
     setBusy(true);
     try {
-      const house = await createHouse({ ...fields, name }, csrfToken);
+      const data = { ...fields, name };
+      const house = initial ? await updateHouse(initial, data, csrfToken) : await createHouse(data, csrfToken);
       if (house === null) onExpired();
-      else onCreated(house);
+      else onSaved(house);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -130,26 +282,65 @@ function HouseForm({ csrfToken, onExpired, onCancel, onCreated }) {
         </button>
         Suas casas
       </header>
-      <h1>Criar casa</h1>
+      <h1>{initial ? 'Editar dados da casa' : 'Criar casa'}</h1>
       <p>Só o nome da casa é obrigatório.</p>
       <form className="house-form" onSubmit={submit} noValidate>
         <label>
           Nome da casa
-          <input name="name" placeholder="Casa do Ipê" required aria-invalid={missingName}
+          <input name="name" defaultValue={initial?.name ?? ''} placeholder="Casa do Ipê" required aria-invalid={missingName}
             aria-describedby={missingName ? 'name-error' : undefined}
             onChange={() => setMissingName(false)} />
         </label>
         {missingName && <p className="error" id="name-error" role="alert">Informe o nome da casa.</p>}
-        <label>Logradouro · opcional<input name="street" placeholder="Rua das Acácias" /></label>
+        <label>Logradouro · opcional<input name="street" defaultValue={initial?.street ?? ''} placeholder="Rua das Acácias" /></label>
         <div className="house-address-row">
-          <label>Nº · opcional<input name="number" placeholder="120" /></label>
-          <label>Complemento · opcional<input name="complement" placeholder="Apartamento 302" /></label>
+          <label>Nº · opcional<input name="number" defaultValue={initial?.number ?? ''} placeholder="120" /></label>
+          <label>Complemento · opcional<input name="complement" defaultValue={initial?.complement ?? ''} placeholder="Apartamento 302" /></label>
         </div>
         <div className="house-form-actions">
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="primary" type="submit" disabled={busy}>{busy ? 'Salvando…' : 'Criar casa'}</button>
+          <button className="primary" type="submit" disabled={busy}>{busy ? 'Salvando…' : initial ? 'Salvar alterações' : 'Criar casa'}</button>
         </div>
       </form>
     </main>
+  );
+}
+
+function DeleteHouseDialog({ house, csrfToken, onCancel, onDeleted, onExpired }) {
+  const dialog = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+
+  async function confirm() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (await deleteHouse(house.id, csrfToken)) onDeleted();
+      else onExpired();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="house-delete-dialog" aria-labelledby="delete-house-title" onCancel={event => {
+      event.preventDefault();
+      if (!busy) onCancel();
+    }}>
+      <h2 id="delete-house-title">Excluir {house.name}?</h2>
+      <p>Esta ação é permanente. Todos os moradores perderão o acesso. Os vínculos, convites pendentes e dados da casa serão removidos.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="quiet-action" type="button" onClick={onCancel} disabled={busy} autoFocus>Cancelar</button>
+      <button className="primary danger-button" type="button" onClick={confirm} disabled={busy}>
+        {busy ? 'Excluindo…' : 'Confirmar exclusão'}
+      </button>
+    </dialog>
   );
 }

@@ -28,3 +28,19 @@ A verificação da entrega passou no build, nos três cenários Playwright e nos
 4. Cadastre um endereço parcial e confirme que o sistema aceita a gravação.
 
 A jornada corresponde à HU-CASA-001 e aplica na criação a validação da HU-CASA-002.# house-manager-web
+
+## Teste manual de listagem e seleção
+
+Cadastre duas casas com o mesmo nome e endereços diferentes. Volte para **Suas casas**, confira que o endereço permite distinguir cada entrada e abra uma casa de cada vez. Ao trocar, confira que só aparecem os dados da casa selecionada. A abertura consulta o backend, que exige um vínculo para servir os detalhes.
+
+## Teste manual de edição de casa
+
+Abra a mesma casa em duas abas autenticadas na instância da porta 8081. Em uma aba, clique em **Editar dados da casa**, altere o nome e deixe o complemento em branco. Salve e confirme que a segunda aba mostra o nome novo sem recarregar. Para validar conflito, comece uma edição nas duas abas antes de salvar. Salve a primeira e em seguida tente salvar a outra. A segunda deve manter o formulário aberto e avisar que a versão foi alterada.
+
+A edição exige vínculo de Morador ou Morador criador e usa a versão HTTP da casa. A atualização entre abas usa WebSocket na instância do aplicativo. O repasse de eventos entre réplicas fica pendente.
+
+## Teste manual de exclusão de casa
+
+Na porta 8081, crie uma casa descartável e abra a mesma casa em duas abas. Clique em **Excluir casa** e confira o nome e os efeitos informados. Cancele e confirme que ela continua nas duas abas. Abra a confirmação novamente e clique em **Confirmar exclusão**. A casa deve sair da lista nas duas abas e continuar ausente ao recarregar.
+
+O backend salva a audiência do evento de exclusão na mesma transação que remove a casa e seus vínculos. O dispatcher usa esse registro para avisar as sessões conectadas. Convites, compras, tarefas e manutenções ainda são jornadas futuras. As tabelas desses módulos devem referenciar a casa com exclusão em cascata.

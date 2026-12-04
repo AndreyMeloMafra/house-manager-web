@@ -66,7 +66,6 @@ h1 { margin-top: 17px; font-size: clamp(30px, 9vw, 36px); line-height: 1.25; ove
   cursor: pointer;
   font: inherit;
 }
-.house-list button { padding: 12px; width: 100%; text-align: left; }
 .house-form-page { padding-top: 54px; }
 .house-form-header { justify-content: flex-start; gap: 12px; }
 .house-form-header button { width: 42px; height: 42px; display: grid; place-items: center; }
@@ -90,3 +89,102 @@ h1 { margin-top: 17px; font-size: clamp(30px, 9vw, 36px); line-height: 1.25; ove
 .house-form > .error { margin: -12px 0 0; }
 .house-address-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.12fr); gap: 14px; }
 .house-form-actions { margin-top: 70px; }
+
+
+.danger-action { display: block; color: #892c25; }
+.house-delete-dialog { width: min(420px, calc(100% - 48px)); padding: 24px; border: 1px solid #d9ded5; border-radius: 18px; color: inherit; }
+.house-delete-dialog::backdrop { background: rgb(24 46 41 / 50%); }
+.house-delete-dialog h2 { margin-top: 0; overflow-wrap: anywhere; }
+.house-delete-dialog p { line-height: 1.5; }
+.danger-button, .danger-button:hover:not(:disabled) { background: #892c25; }
+
+.houses-page h1 { margin-top: 24px; font-size: 31px; }
+.houses-header .brand { min-width: 0; }
+.houses-header .brand-mark { flex: 0 0 35px; }
+.houses-header .quiet-action { margin-left: 12px; }
+.house-header-name { min-width: 0; overflow-wrap: anywhere; }
+.house-header-name h2 { margin: 0; font-size: 15px; }
+.house-header-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.houses-intro { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.25; }
+.houses-intro:empty { display: none; }
+
+.house-list-section { margin-top: 48px; }
+.house-list-section > p { color: var(--muted); }
+.house-list-section h2 { margin: 0 0 12px; color: #235a48; font-size: 12px; text-transform: uppercase; }
+.house-list { margin: 0; }
+.house-list button {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 20px;
+  width: 100%;
+  text-align: left;
+  align-items: start;
+  gap: 14px;
+  min-height: 110px;
+  padding: 18px 23px 18px 14px;
+  border-radius: 18px;
+}
+.house-card-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #e6ede5;
+}
+.house-card-text { padding-top: 3px; overflow-wrap: anywhere; }
+.house-card-text strong { font-size: 18px; }
+.house-list-address { display: block; margin-top: 5px; color: var(--muted); font-size: 13px; line-height: 1.3; }
+.house-list button > img { margin-top: 12px; }
+
+.house-secondary.primary {
+  margin-top: 26px;
+  border: 1px solid #d9ded5;
+  background: white;
+  color: var(--green);
+}
+.house-secondary.primary:hover:not(:disabled) { background: #e6ede5; }
+.house-overview { padding-top: 52px; }
+.house-overview h1 { margin-top: 31px; font-size: 30px; }
+.house-detail { margin-top: 29px; }
+.house-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 66px;
+  align-items: start;
+  gap: 16px;
+  min-height: 173px;
+  padding: 24px 25px 24px 19px;
+  border-radius: 22px;
+  background: var(--green);
+  color: white;
+}
+.house-summary h2 { margin: 0; color: #e5ef9a; font-size: 12px; text-transform: uppercase; }
+.house-summary p { margin: 13px 0 0; color: white; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
+.house-summary-mark {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: #e5ef9a;
+}
+.house-settings { margin-top: 30px; }
+.house-settings h2 { margin: 0 0 18px; font-size: 19px; }
+.house-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid #d9ded5;
+  border-radius: 14px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.house-setting + .house-setting { margin-top: 10px; }
+.house-setting.danger-action { color: #892c25; }

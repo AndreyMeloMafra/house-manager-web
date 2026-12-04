@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: {
         '/api': { target },
+        '/ws': { target, ws: true },
         '/oauth2': { target },
         '/login': { target },
       },

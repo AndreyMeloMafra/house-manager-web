@@ -32,7 +32,7 @@ test('entra pelo OIDC e encerra a sessão com CSRF', async ({ page }) => {
   await expect(signIn).toBeVisible();
   if (process.env.LOGIN_SCREENSHOT) await page.screenshot({ path: process.env.LOGIN_SCREENSHOT });
   await signIn.click();
-  await expect(page.getByRole('heading', { name: 'Olá, Moradora de teste' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Suas casas' })).toBeVisible();
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(signIn).toBeVisible();
   await page.reload();

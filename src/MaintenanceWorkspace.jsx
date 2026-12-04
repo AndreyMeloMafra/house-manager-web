@@ -12,8 +12,9 @@ import './maintenance.css';
 const states = { OPEN: 'Aberta', IN_PROGRESS: 'Em andamento', COMPLETED: 'Concluída' };
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'short' });
 
-async function requestMaintenance(houseId, options) {
-  const response = await fetch('/api/v1/houses/' + encodeURIComponent(houseId) + '/maintenance-cases', options);
+async function requestMaintenance(houseId, options, caseId) {
+  const response = await fetch('/api/v1/houses/' + encodeURIComponent(houseId) + '/maintenance-cases'
+    + (caseId ? '/' + encodeURIComponent(caseId) : ''), options);
   if (response.status === 401) return null;
   const body = await response.json().catch(() => null);
   if (!response.ok || body === null) {
@@ -27,6 +28,9 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
   const [items, setItems] = useState(null);
   const [members, setMembers] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [changingStatus, setChangingStatus] = useState(false);
+  const [updateError, setUpdateError] = useState('');
   const [creating, setCreating] = useState(false);
   const [listError, setListError] = useState('');
   const [memberError, setMemberError] = useState('');
@@ -50,6 +54,8 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
         if (failure.status === 403 || failure.status === 404) {
           setItems(null);
           setSelectedId(null);
+          setEditing(null);
+          setCreating(false);
         }
         setListError(failure.message);
       }
@@ -78,8 +84,39 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
 
   const selected = items?.find(item => item.id === selectedId);
   function showList() {
+    setEditing(null);
+    setUpdateError('');
+    setNotice('');
     setCreating(false);
     setSelectedId(null);
+  }
+
+  async function saveChanges(id, data) {
+    try {
+      const updated = await requestMaintenance(house.id, {
+        method: 'PATCH', headers: { 'X-CSRF-TOKEN': csrfToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }, id);
+      if (!updated) return onExpired();
+      listRequest.current?.abort();
+      setItems(current => current?.map(item => item.id === id ? updated : item) ?? null);
+      setNotice('Manutenção atualizada.');
+    } finally {
+      setAttempt(value => value + 1);
+    }
+  }
+
+  async function advance(item, status) {
+    setChangingStatus(true);
+    setUpdateError('');
+    setNotice('');
+    try {
+      await saveChanges(item.id, { status });
+    } catch (failure) {
+      setUpdateError(failure.message);
+    } finally {
+      setChangingStatus(false);
+    }
   }
 
   return <main className="shopping-page shopping-removing finance-page maintenance-page">
@@ -109,7 +146,14 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
         <p className="error" role="alert">{items && 'A lista pode estar desatualizada. '}{listError}</p>
         <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
       </>}
-      {creating && canCreate ? <MaintenanceForm members={eligible} memberError={memberError}
+      {notice && <p className="house-notice" role="status">{notice}</p>}
+      {editing && house.canEdit && selected ? <MaintenanceForm key={editing.id} item={editing}
+        members={eligible} memberError={memberError}
+        onRetryMembers={() => setMemberAttempt(value => value + 1)}
+        onCancel={() => setEditing(null)} onSave={async data => {
+          if (Object.keys(data).length) await saveChanges(editing.id, data);
+          setEditing(null);
+        }} /> : creating && canCreate ? <MaintenanceForm members={eligible} memberError={memberError}
         onRetryMembers={() => setMemberAttempt(value => value + 1)} onCancel={() => setCreating(false)}
         onSave={async data => {
           const item = await requestMaintenance(house.id, {
@@ -123,10 +167,12 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
           setNotice('Manutenção registrada.');
           setAttempt(value => value + 1);
         }} /> : selected ? <MaintenanceDetails item={selected} houseName={house.name}
-          responsible={names.get(selected.responsibleId)} /> : <>
+          responsible={names.get(selected.responsibleId)} canEdit={house.canEdit}
+          changingStatus={changingStatus} error={updateError}
+          onEdit={() => { setNotice(''); setUpdateError(''); setEditing(selected); }}
+          onAdvance={status => advance(selected, status)} /> : <>
         <h1>Manutenções</h1>
         <p className="shopping-intro">Acompanhe as ocorrências da casa.</p>
-        {notice && <p className="house-notice" role="status">{notice}</p>}
         {memberError && !house.canEdit && <>
           <p className="error" role="status">Não foi possível conferir seu papel na casa.</p>
           <button type="button" className="quiet-action" onClick={() => setMemberAttempt(value => value + 1)}>Atualizar moradores</button>
@@ -135,7 +181,7 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
           <section className="shopping-group finance-expenses" aria-labelledby="maintenance-occurrences">
             <h2 id="maintenance-occurrences">Ocorrências</h2>
             {items.length ? <ul>{items.map(item => <li key={item.id} className="maintenance-row">
-              <button type="button" onClick={() => setSelectedId(item.id)}>
+              <button type="button" onClick={() => { setNotice(''); setSelectedId(item.id); }}>
                 <span className="shopping-item-text">
                   <strong>{item.title}</strong>
                   <small>{[states[item.status], item.location, names.get(item.responsibleId)].filter(Boolean).join(' · ')}</small>
@@ -154,7 +200,8 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
   </main>;
 }
 
-function MaintenanceDetails({ item, houseName, responsible }) {
+function MaintenanceDetails({ item, houseName, responsible, canEdit, changingStatus, error, onEdit, onAdvance }) {
+  const next = { OPEN: 'IN_PROGRESS', IN_PROGRESS: 'COMPLETED' }[item.status];
   const fields = [
     ['Responsável', responsible ?? (item.responsibleId ? 'Nome indisponível' : null)],
     ['Local', item.location],
@@ -177,11 +224,20 @@ function MaintenanceDetails({ item, houseName, responsible }) {
         <ol>{Object.entries(states).map(([status, label]) => <li key={status}
           aria-current={status === item.status ? 'step' : undefined}>{label}</li>)}</ol>
       </section>
+      {canEdit && <div className="maintenance-detail-actions">
+        {next && <button className="primary finance-save" type="button" disabled={changingStatus}
+          onClick={() => onAdvance(next)}>
+          {next === 'IN_PROGRESS' ? 'Marcar como em andamento' : 'Marcar como concluída'}
+        </button>}
+        <button className="maintenance-edit finance-save" type="button" disabled={changingStatus}
+          onClick={onEdit}>Editar manutenção</button>
+        {error && <p className="error" role="alert">{error}</p>}
+      </div>}
     </div>
   </>;
 }
 
-function MaintenanceForm({ members, memberError, onRetryMembers, onSave, onCancel }) {
+function MaintenanceForm({ item, members, memberError, onRetryMembers, onSave, onCancel }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -195,10 +251,11 @@ function MaintenanceForm({ members, memberError, onRetryMembers, onSave, onCance
       event.currentTarget.elements.title.focus();
       return;
     }
-    const data = { title };
+    const data = {};
+    if (title !== item?.title) data.title = title;
     for (const field of ['description', 'location', 'responsibleId', 'plannedOn']) {
-      const value = fields.get(field)?.trim();
-      if (value) data[field] = value;
+      const value = fields.get(field)?.trim() || null;
+      if (item ? value !== (item[field] ?? null) : value !== null) data[field] = value;
     }
     setSaving(true);
     setError('');
@@ -212,18 +269,20 @@ function MaintenanceForm({ members, memberError, onRetryMembers, onSave, onCance
   }
 
   return <>
-    <h1>Registrar manutenção</h1>
-    <p className="shopping-intro">A manutenção começa como Aberta.</p>
+    <h1>{item ? 'Editar manutenção' : 'Registrar manutenção'}</h1>
+    <p className="shopping-intro">{item ? item.title : 'A manutenção começa como Aberta.'}</p>
     <form className="finance-form" onSubmit={submit}>
       <fieldset disabled={saving}>
-        <label>Título<input name="title" placeholder="Verificar vazamento" required /></label>
-        <label>Descrição · opcional<input name="description" placeholder="Gotejamento sob a pia" /></label>
+        <label>Título<input name="title" defaultValue={item?.title} placeholder="Verificar vazamento" required /></label>
+        <label>Descrição · opcional<input name="description" defaultValue={item?.description} placeholder="Gotejamento sob a pia" /></label>
         <div className="finance-fields">
-          <label>Local · opcional<input name="location" placeholder="Banheiro" /></label>
-          <label>Data · opcional<input type="date" name="plannedOn" min="0001-01-01" max="9999-12-31" /></label>
+          <label>Local · opcional<input name="location" defaultValue={item?.location} placeholder="Banheiro" /></label>
+          <label>Data · opcional<input type="date" name="plannedOn" defaultValue={item?.plannedOn} min="0001-01-01" max="9999-12-31" /></label>
         </div>
-        <label>Responsável · opcional<select name="responsibleId" aria-label="Responsável · opcional" defaultValue="">
+        <label>Responsável · opcional<select name="responsibleId" aria-label="Responsável · opcional" defaultValue={item?.responsibleId ?? ''}>
           <option value="">Selecionar morador</option>
+          {item?.responsibleId && !members.some(person => person.userId === item.responsibleId) &&
+            <option value={item.responsibleId}>Responsável atual</option>}
           {members.map(person => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}
         </select></label>
         {memberError && <><p className="error" role="status">{memberError}</p>

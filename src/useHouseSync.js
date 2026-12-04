@@ -85,7 +85,7 @@ export function useHouseSync(houseId, enabled, receive, onExpired, onUnavailable
           if (event.eventType === 'task.created' || event.eventType === 'task.updated') invalidateTasks();
           if (event.eventType === 'finance.expenses.changed') invalidateFinance();
           if (event.eventType === 'finance.income.changed' && /^\d{4}-\d{2}$/.test(event.month)) invalidateIncome(event.month);
-          if (event.eventType === 'maintenance.case.created') invalidateMaintenance();
+          if (['maintenance.case.created', 'maintenance.case.updated'].includes(event.eventType)) invalidateMaintenance();
           if (event.eventType === 'house.updated' || event.eventType === 'house.member.role_changed') void refresh();
         }
       };

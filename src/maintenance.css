@@ -22,16 +22,31 @@
 .maintenance-details dl div { background: white; border: 1px solid #d9ded5; border-radius: 14px; padding: 10px 14px; }
 .maintenance-details dt { font-size: 14px; font-weight: 700; }
 .maintenance-details dd { margin: 4px 0 0; font-size: 13px; color: #596960; overflow-wrap: anywhere; white-space: pre-wrap; }
+.maintenance-detail-actions { display: grid; gap: 12px; }
+.maintenance-edit {
+  min-height: 52px;
+  border: 1px solid #d9ded5;
+  border-radius: 14px;
+  background: white;
+  color: #153b32;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.maintenance-edit:disabled { opacity: .65; cursor: default; }
 .maintenance-progress { align-self: start; border-radius: 16px; padding: 16px; background: #e4ebe3; }
 .maintenance-progress h2 { margin: 0 0 8px; font-size: 16px; }
 .maintenance-progress ol { list-style: none; display: flex; flex-wrap: wrap; padding: 0; margin: 0; gap: 4px; font-size: 13px; color: #596960; }
 .maintenance-progress li + li::before { content: '→'; margin-right: 4px; }
 .maintenance-progress [aria-current] { font-weight: 700; color: #182e29; }
 @media (max-width: 779px) {
+  .maintenance-detail-actions { margin-top: 15px; }
   .shopping-page.maintenance-page .shopping-content h1 { font-size: 30px; overflow-wrap: anywhere; }
 }
 @media (min-width: 780px) {
   .maintenance-details { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); gap: 24px; margin-top: 21px; }
+  .maintenance-detail-actions { grid-column: 1; margin-top: -15px; width: min(320px, 100%); }
   .maintenance-details .shopping-group { max-width: none; margin-top: 0; }
 }
 
@@ -42,4 +57,4 @@
   letter-spacing: normal;
   margin-bottom: 10px;
 }
-.shopping-page.maintenance-page .finance-save { background-color: #153b32; }
+.shopping-page.maintenance-page .primary.finance-save { background-color: #153b32; }

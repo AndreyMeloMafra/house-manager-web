@@ -20,6 +20,14 @@ function address(house) {
 }
 
 export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLogout, loggingOut, sessionError }) {
+  const [calendarReturn, setCalendarReturn] = useState(() => {
+    const query = new URLSearchParams(location.search);
+    const house = query.get('calendarImport');
+    const provider = query.get('calendarProvider');
+    return house && ['GOOGLE', 'MICROSOFT'].includes(provider)
+      ? { house, provider, failed: query.get('calendarAuthorization') !== 'ok' } : null;
+  });
+  const pendingCalendarReturn = useRef(calendarReturn);
   const [houses, setHouses] = useState(null);
   const [active, setActive] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
@@ -36,6 +44,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setViewingFinance(false);
     setViewingMaintenance(false);
     setViewingCalendar(false);
+    setCalendarReturn(null);
   }
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -109,7 +118,17 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
         return;
       }
       setHouses(result);
-      if (result.length === 1) selectHouse(result[0].id);
+      const resume = pendingCalendarReturn.current;
+      pendingCalendarReturn.current = null;
+      if (resume && result.some(house => house.id === resume.house)) {
+        setSelectedId(resume.house);
+        setViewingCalendar(true);
+      } else if (result.length === 1) selectHouse(result[0].id);
+      if (resume) {
+        const url = new URL(location.href);
+        for (const key of ['calendarImport', 'calendarProvider', 'calendarAuthorization']) url.searchParams.delete(key);
+        history.replaceState(history.state, '', url);
+      }
     }).catch(error => {
       if (!controller.signal.aborted) setLoadingError(error.message);
     });
@@ -131,11 +150,11 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
 
   if (viewingCalendar && active) {
     return <CalendarWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
-      revision={calendarRevision} memberRevision={memberRevision} syncWarning={syncWarning}
-      onHome={() => setViewingCalendar(false)} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
-      onShopping={() => { setViewingCalendar(false); setViewingShopping(true); }}
-      onTasks={() => { setViewingCalendar(false); setViewingTasks(true); }}
-      onMembers={() => { setViewingCalendar(false); setViewingMembers(true); }} />;
+      revision={calendarRevision} memberRevision={memberRevision} syncWarning={syncWarning} importReturn={calendarReturn}
+      onHome={() => { setCalendarReturn(null); setViewingCalendar(false); }} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
+      onShopping={() => { setCalendarReturn(null); setViewingCalendar(false); setViewingShopping(true); }}
+      onTasks={() => { setCalendarReturn(null); setViewingCalendar(false); setViewingTasks(true); }}
+      onMembers={() => { setCalendarReturn(null); setViewingCalendar(false); setViewingMembers(true); }} />;
   }
 
   if (viewingMaintenance && active) {

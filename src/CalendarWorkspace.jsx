@@ -7,6 +7,7 @@ import tasks from './assets/task-navigation.svg';
 import chevron from './assets/house-chevron.svg';
 import { readMembers } from './members.js';
 import { dayLabel, eventDays, instantAt, localDateTime, monday, shiftDay, weekLabel } from './calendarDates.js';
+import { CalendarImport } from './CalendarImport.jsx';
 import './finance.css';
 import './calendar.css';
 
@@ -25,7 +26,7 @@ async function calendarRequest(houseId, suffix, options) {
 }
 
 export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRevision, syncWarning,
-  onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
+  onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired, importReturn }) {
   const [weekChoice, setWeekChoice] = useState(null);
   const [zone, setZone] = useState('America/Fortaleza');
   const [loaded, setLoaded] = useState(null);
@@ -35,6 +36,8 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
   const [notice, setNotice] = useState('');
   const [attempt, reload] = useState(0);
   const [form, setForm] = useState(null);
+  const [importing, setImporting] = useState(Boolean(importReturn));
+  const [returnedProvider, setReturnedProvider] = useState(importReturn);
   const [detailId, setDetailId] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -60,6 +63,7 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
       if (failure.status === 403 || failure.status === 404) {
         setLoaded(null);
         setForm(null);
+        setImporting(false);
         setDetailId(null);
       }
       setError(failure.message);
@@ -83,6 +87,8 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
 
   function showWeek() {
     setForm(null);
+    setImporting(false);
+    setReturnedProvider(null);
     setDetailId(null);
     setConfirm(null);
     setActionError('');
@@ -148,7 +154,7 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
       </nav>
     </aside>
     <div className="shopping-content">
-      <p className="shopping-remove-section">{form || detailId
+      <p className="shopping-remove-section">{form || detailId || importing
         ? <button type="button" onClick={showWeek}>Agenda</button> : 'Agenda'}</p>
       {syncWarning && <p className="error" role="status">{syncWarning}</p>}
       {notice && <p className="house-notice" role="status">{notice}</p>}
@@ -156,7 +162,14 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
         <p className="error" role="alert">{error}</p>
         <button type="button" className="quiet-action" onClick={() => reload(value => value + 1)}>Tentar novamente</button>
       </>}
-      {form && house.canEdit ? <EventForm key={form.event?.id ?? 'new'} event={form.event}
+      {importing && house.canEdit ? <CalendarImport houseId={house.id} week={week} zone={zone}
+        csrfToken={csrfToken} onExpired={onExpired} importReturn={returnedProvider} onComplete={(selectedWeek, result) => {
+          request.current?.abort();
+          setWeekChoice(selectedWeek);
+          showWeek();
+          setNotice(result.imported.length + ' importado(s) · ' + result.alreadyImportedCandidateIds.length + ' já existente(s).');
+          reload(value => value + 1);
+        }} /> : form && house.canEdit ? <EventForm key={form.event?.id ?? 'new'} event={form.event}
         initialDay={week === monday(today) ? today : week} zone={zone} members={members} memberError={memberError}
         onRetryMembers={() => reload(value => value + 1)} onCancel={() => setForm(null)}
         onSave={data => write(form.event ? 'PATCH' : 'POST', form.event?.id, data)} />
@@ -193,8 +206,12 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
           </div>
           {events ? <WeekGrid week={week} zone={zone} events={events}
             onSelect={id => { setNotice(''); setDetailId(id); }} /> : !error && <p role="status">Carregando agenda…</p>}
-          {events && house.canEdit && <button className="primary calendar-main-action" type="button"
-            onClick={() => { setNotice(''); setForm({}); }}>Novo compromisso</button>}
+          {events && house.canEdit && <div className="calendar-actions">
+            <button className="primary calendar-main-action" type="button"
+              onClick={() => { setNotice(''); setForm({}); }}>Novo compromisso</button>
+            <button className="calendar-secondary" type="button"
+              onClick={() => { setNotice(''); setImporting(true); }}>Importar compromissos</button>
+          </div>}
         </>}
     </div>
   </main>;

@@ -1,0 +1,19 @@
+.finance-page .shopping-remove-section button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.finance-form { max-width: 760px; }
+.finance-form fieldset { display: grid; gap: 14px; border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.finance-form label, .finance-form strong { display: block; font-size: 13px; font-weight: 600; }
+.finance-form label > input:not([type=radio]), .finance-form select { display: block; width: 100%; min-width: 0; height: 42px; padding: 0 12px; margin-top: 5px; border: 1px solid #d9ded5; border-radius: 11px; background: white; color: #182e29; font: inherit; font-size: 14px; font-weight: 400; }
+.finance-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.finance-form .shopping-types { margin-top: 5px; }
+.finance-form .shopping-types span { height: 38px; border-radius: 10px; }
+.finance-actions { display: grid; gap: 8px; }
+.finance-expenses { max-width: 760px; }
+@media (max-width: 779px) {
+  .shopping-page.finance-page h1 { font-size: 24px; }
+  .finance-form fieldset { gap: 11px; }
+  .finance-page .shopping-nav .finance-desktop-nav { display: none; }
+}
+@media (min-width: 780px) {
+  .finance-save { width: min(320px, 100%); }
+  .finance-actions { grid-template-columns: minmax(0, 320px) auto; justify-content: start; }
+}

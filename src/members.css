@@ -94,3 +94,6 @@ button.sent-invitation-row:hover { background: #f2f7f1; }
 
 .member-remove-action { margin-left: auto; flex-shrink: 0; font-size: 12px; }
 .member-role-row, .members-rows li > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+
+.primary.house-secondary.member-leave-action { margin-top: 13px; }
+.member-creator-note { margin: 15px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }

@@ -50,3 +50,8 @@ export function removeMember(houseId, userId, csrfToken) {
     method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrfToken },
   });
 }
+export function leaveHouse(houseId, csrfToken) {
+  return request('/houses/' + encodeURIComponent(houseId) + '/members/me', {
+    method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrfToken },
+  });
+}

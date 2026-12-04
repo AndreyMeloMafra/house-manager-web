@@ -102,7 +102,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
 
   if (viewingMembers && active) {
     return <MemberWorkspace key={active.id} house={active} userId={userId} displayName={displayName} csrfToken={csrfToken} revision={memberRevision} syncWarning={syncWarning}
-      onBack={() => setViewingMembers(false)} onExpired={onExpired} />;
+      onBack={() => setViewingMembers(false)} onExpired={onExpired} onLeft={() => onAccessRevoked(active.id)} />;
   }
 
   if (editing) {

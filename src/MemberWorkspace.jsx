@@ -11,7 +11,7 @@ import acceptMark from './assets/invite-accept.svg';
 import add from './assets/member-add.svg';
 import home from './assets/member-home.svg';
 import people from './assets/member-people.svg';
-import { answerInvitation, promoteMember, readInvitation, readMembers, removeMember, sendInvitation } from './members.js';
+import { answerInvitation, leaveHouse, promoteMember, readInvitation, readMembers, removeMember, sendInvitation } from './members.js';
 import { SentInvitations } from './SentInvitations.jsx';
 import { MemberSection } from './MemberSection.jsx';
 import './members.css';
@@ -33,11 +33,12 @@ function GreenPanel({ icon, size }) {
   </span></div>;
 }
 
-export function MemberWorkspace({ house: current, userId, displayName, csrfToken, onBack, onExpired, revision, syncWarning }) {
+export function MemberWorkspace({ house: current, userId, displayName, csrfToken, onBack, onExpired, revision, syncWarning, onLeft }) {
   const [view, setView] = useState('list');
   const [recipient, setRecipient] = useState('');
   const [promotion, setPromotion] = useState(null);
   const [removal, setRemoval] = useState(null);
+  const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [members, setMembers] = useState(null);
   const [error, setError] = useState('');
@@ -55,9 +56,17 @@ export function MemberWorkspace({ house: current, userId, displayName, csrfToken
     return () => request.abort();
   }, [current.id, onExpired, attempt, revision]);
 
+  const ownMembership = members?.find(member => member.userId === userId);
+  const canLeave = ownMembership && ownMembership.role !== 'CREATOR_RESIDENT';
+
+  if (leaving && canLeave) {
+    return <EndMembership house={current} csrfToken={csrfToken} onExpired={onExpired}
+      onHome={onBack} onCancel={() => setLeaving(false)} onCompleted={onLeft} />;
+  }
+
   if (removal && current.canEdit) {
-    return <RemoveMember house={current} member={removal} csrfToken={csrfToken} onExpired={onExpired}
-      onHome={onBack} onCancel={() => setRemoval(null)} onRemoved={() => {
+    return <EndMembership house={current} member={removal} csrfToken={csrfToken} onExpired={onExpired}
+      onHome={onBack} onCancel={() => setRemoval(null)} onCompleted={() => {
         setMembers(items => items?.filter(member => member.userId !== removal.userId));
         setRemoval(null);
         setNotice('Acesso do morador encerrado.');
@@ -138,6 +147,10 @@ export function MemberWorkspace({ house: current, userId, displayName, csrfToken
     </button>}
     {current.canEdit && <button type="button" className="primary house-secondary member-sent-action"
       onClick={() => setView('sent-list')}>Ver convites enviados</button>}
+    {canLeave ? <button type="button" className="primary house-secondary member-leave-action"
+      onClick={() => setLeaving(true)}>Sair da casa</button> : ownMembership && (
+      <p className="member-creator-note">O vínculo do morador criador permanece ativo enquanto a casa existir.</p>
+    )}
     <nav className="member-navigation" aria-label="Navegação da casa">
       <button type="button" onClick={onBack}><img src={home} width="20" height="20" alt="" />Início</button>
       <span aria-current="page"><span className="member-nav-mark"><img src={people} width="20" height="20" alt="" /></span>Moradores</span>
@@ -308,7 +321,7 @@ function PromoteMember({ house, member, csrfToken, onExpired, onHome, onCancel, 
     </div>
   </MemberSection>;
 }
-function RemoveMember({ house, member, csrfToken, onExpired, onHome, onCancel, onRemoved }) {
+function EndMembership({ house, member, csrfToken, onExpired, onHome, onCancel, onCompleted }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -317,9 +330,11 @@ function RemoveMember({ house, member, csrfToken, onExpired, onHome, onCancel, o
     setBusy(true);
     setError('');
     try {
-      const result = await removeMember(house.id, member.userId, csrfToken);
+      const result = member
+        ? await removeMember(house.id, member.userId, csrfToken)
+        : await leaveHouse(house.id, csrfToken);
       if (result === null) onExpired();
-      else onRemoved();
+      else onCompleted();
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -328,16 +343,19 @@ function RemoveMember({ house, member, csrfToken, onExpired, onHome, onCancel, o
   }
 
   return <MemberSection house={house} busy={busy} onHome={onHome} onMembers={onCancel}
-    title={'Remover ' + member.displayName + '?'} subtitle="O acesso desta pessoa à casa será encerrado.">
+    title={member ? 'Remover ' + member.displayName + '?' : 'Sair da ' + house.name + '?'}
+    subtitle={member ? 'O acesso desta pessoa à casa será encerrado.' : 'Seu acesso à casa será encerrado.'}>
     <div className="resend-layout">
       <section className="invite-declined-note">
         <h2>A casa continua disponível</h2>
-        <p>Os demais moradores mantêm acesso aos dados. Para voltar, esta pessoa precisará aceitar um novo convite.</p>
+        <p>Os demais moradores mantêm acesso aos dados. {member
+          ? 'Para voltar, esta pessoa precisará aceitar um novo convite.'
+          : 'Para voltar, você precisa de um novo convite.'}</p>
       </section>
       <div className="resend-actions">
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" type="button" onClick={confirm} disabled={busy}>
-          {busy ? 'Removendo…' : 'Confirmar remoção'}
+          {member ? (busy ? 'Removendo…' : 'Confirmar remoção') : (busy ? 'Saindo…' : 'Sair da casa')}
         </button>
         <button className="primary house-secondary" type="button" onClick={onCancel} disabled={busy}>Cancelar</button>
       </div>

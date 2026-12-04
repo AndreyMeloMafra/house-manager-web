@@ -56,3 +56,7 @@ Na porta 8081, entre como Morador ou Morador criador e abra **Moradores**. Selec
 ## Teste manual de remoção de morador
 
 Na porta 8081, abra a casa com duas contas de teste, uma autorizada e outra vinculada. Em **Moradores**, solicite a remoção da segunda conta. Cancele a primeira tentativa para confirmar que ela continua com acesso. Confirme a segunda tentativa. A conta removida deve voltar à lista de casas sem a casa selecionada, e a conta autorizada deve continuar vendo os dados da casa. A ação não está disponível para o vínculo do criador nem para o próprio vínculo.
+
+## Teste manual de saída voluntária
+
+Use duas contas de teste vinculadas. Na conta que entrou por convite, abra **Moradores → Sair da casa**. Cancele a primeira tentativa e confirme a segunda. A casa deve sair da lista dessa conta. Na conta criadora, a casa deve continuar disponível, com os dados e os demais vínculos preservados. A conta criadora verá a indicação de que seu vínculo permanece enquanto a casa existir.

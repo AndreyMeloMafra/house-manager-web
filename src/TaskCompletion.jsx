@@ -17,7 +17,7 @@ function frequency(task) {
   return 'A cada ' + days + ' dias';
 }
 
-export function TaskCompletion({ house, csrfToken, task, today, assignees, onBack, onEdit, onCompleted, onReopened, onExpired, canComplete }) {
+export function TaskCompletion({ house, csrfToken, task, today, assignees, onBack, onEdit, onDelete, onCompleted, onReopened, onExpired, canComplete }) {
   const [date, setDate] = useState(today);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export function TaskCompletion({ house, csrfToken, task, today, assignees, onBac
 
   async function submit(event) {
     event.preventDefault();
-    if (busy || !canComplete) return;
+    if (busy || !canComplete || task.status !== 'OPEN') return;
     setBusy(true);
     setError('');
     try {
@@ -57,7 +57,7 @@ export function TaskCompletion({ house, csrfToken, task, today, assignees, onBac
         {task.lastCompletedOn && <p className="shopping-intro task-completion-description">
           Última realização em <time dateTime={task.lastCompletedOn}>{fullDate.format(asDate(task.lastCompletedOn))}</time>
         </p>}
-        {canComplete && <>
+        {canComplete && task.status === 'OPEN' && <>
           <label>Data da realização<input type="date" name="completedOn" value={date}
             min="0001-01-01" max="9999-12-31" required onChange={event => {
               setDate(event.target.value);
@@ -78,6 +78,7 @@ export function TaskCompletion({ house, csrfToken, task, today, assignees, onBac
       </fieldset>
     </form>
     {canComplete && <button type="button" className="shopping-remove-action task-undo" disabled={busy} onClick={onEdit}>Editar tarefa</button>}
+    {canComplete && <button type="button" className="shopping-remove-action task-undo danger-action" disabled={busy} onClick={onDelete}>Excluir tarefa</button>}
     {canComplete && task.lastCompletionId && <UndoTask house={house} csrfToken={csrfToken} task={task} completionId={task.lastCompletionId}
       onReopened={onReopened} onExpired={onExpired} disabled={busy} />}
   </>;

@@ -9,7 +9,7 @@ async function request(path, options) {
 }
 
 export async function loadTasks(houseId, scope, signal) {
-  const response = await request(taskPath(houseId) + '?scope=' + encodeURIComponent(scope), { signal });
+  const response = await request(taskPath(houseId) + '?scope=' + encodeURIComponent(scope) + '&status=ALL', { signal });
   if (!response) return null;
   return { items: await response.json(), timeZone: response.headers.get('X-House-Time-Zone') || 'America/Fortaleza' };
 }
@@ -49,4 +49,12 @@ export async function updateTask(houseId, task, data, csrfToken) {
     body: JSON.stringify(data),
   });
   return response ? response.json() : null;
+}
+
+export async function deleteTask(houseId, task, csrfToken) {
+  const response = await request(taskPath(houseId) + '/' + encodeURIComponent(task.id), {
+    method: 'DELETE',
+    headers: { 'X-CSRF-TOKEN': csrfToken, 'If-Match': '"' + task.version + '"' },
+  });
+  return response !== null;
 }

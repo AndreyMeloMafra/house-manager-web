@@ -88,3 +88,6 @@
 .task-list-row .task-quick-complete { position: relative; z-index: 1; }
 .task-quick-complete:focus-visible { outline: 2px solid #235a48; outline-offset: 2px; border-radius: 8px; }
 .task-quick-complete:hover:not(:disabled) span, .task-quick-complete[aria-busy=true] span { background: #e6ede5; border-color: #235a48; }
+
+.task-completed-list summary { margin-bottom: 12px; color: #235a48; font-size: 14px; font-weight: 650; cursor: pointer; }
+.task-completed-list .shopping-status-marker { background: #e6ede5; }

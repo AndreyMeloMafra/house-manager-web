@@ -52,3 +52,38 @@ for (const width of [390, 1440]) {
     await expect(page.getByText(/Sem vencimento · responsável: Lia/)).toBeVisible();
   });
 }
+
+test('registra parcelas mensais com categoria e etiquetas', async ({ page }) => {
+  const house = { id: 'house-1', name: 'Casa do Ipê', version: 1 };
+  const actor = { userId: 'owner', displayName: 'André', role: 'CREATOR_RESIDENT' };
+  const path = '**/api/v1/houses/house-1';
+  let expenses = [];
+  await page.routeWebSocket('**/ws', () => {});
+  await page.route('**/api/v1/session', route => route.fulfill({ json: { ...actor, csrfToken: 'teste' } }));
+  await page.route('**/api/v1/houses', route => route.fulfill({ json: [house] }));
+  await page.route(path, route => route.fulfill({ json: house, headers: { 'X-House-Can-Edit': 'true' } }));
+  await page.route(path + '/members', route => route.fulfill({ json: [actor] }));
+  await page.route(path + '/finance/expenses', route => route.fulfill({ json: expenses }));
+  await page.route(path + '/finance/planning/installments', route => {
+    const input = route.request().postDataJSON();
+    expect(input).toMatchObject({ count: 3, tags: 'casa', expense: { category: 'Moradia', amountMinor: 10000, dueOn: '2027-01-31' } });
+    expenses = ['2027-01-31', '2027-02-28', '2027-03-31'].map((dueOn, index) => ({
+      ...input.expense, id: 'part-' + index, dueOn, amountMinor: index === 2 ? 3334 : 3333,
+      installmentGroup: 'group-1', installmentIndex: index + 1, installmentCount: 3, dueStatus: 'DUE',
+    }));
+    return route.fulfill({ json: expenses });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Financeiro', exact: true }).click();
+  await page.getByRole('button', { name: 'Nova despesa' }).click();
+  await page.getByLabel('Descrição').fill('Armário');
+  await page.getByLabel('Categoria').fill('moradia');
+  await page.getByLabel('Valor').fill('100,00');
+  await page.getByLabel('Quantidade de parcelas').fill('3');
+  await page.getByLabel('Primeiro vencimento').fill('2027-01-31');
+  await page.getByLabel('Etiquetas').fill('casa');
+  await page.getByLabel('Responsável', { exact: true }).selectOption('owner');
+  await page.getByRole('button', { name: 'Salvar despesa' }).click();
+  await expect(page.getByText('3 parcelas registradas.')).toBeVisible();
+  await expect(page.getByText(/R\$\s*33,34.*Parcela 3 de 3/)).toBeVisible();
+});

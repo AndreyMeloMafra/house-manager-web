@@ -37,7 +37,7 @@ export async function loadHouse(houseId, signal) {
   if (!response.ok) throw new Error('Não foi possível carregar os dados da casa.');
   const house = await response.json();
   if (house.id !== houseId) throw new Error('Não foi possível carregar os dados da casa.');
-  return { ...house, etag: response.headers.get('etag'), canEdit: response.headers.get('x-house-can-edit') === 'true', canDelete: response.headers.get('x-house-can-delete') === 'true' };
+  return { ...house, etag: response.headers.get('etag'), canEdit: response.headers.get('x-house-can-edit') === 'true', canDelete: response.headers.get('x-house-can-delete') === 'true', canAccessFinance: response.headers.get('x-house-can-access-finance') !== 'false' };
 }
 export async function updateHouse(house, data, csrfToken) {
   const response = await fetch(path + '/' + encodeURIComponent(house.id), {
@@ -48,7 +48,7 @@ export async function updateHouse(house, data, csrfToken) {
   });
   if (response.status === 401) return null;
   if (response.ok) {
-    return { ...await response.json(), etag: response.headers.get('etag'), canEdit: true, canDelete: house.canDelete };
+    return { ...await response.json(), etag: response.headers.get('etag'), canEdit: true, canDelete: house.canDelete, canAccessFinance: house.canAccessFinance };
   }
   const problem = await response.json().catch(() => null);
   throw new Error(problem?.detail || 'Não foi possível salvar os dados da casa.');

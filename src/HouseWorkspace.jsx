@@ -8,6 +8,7 @@ import houseHeader from './assets/house-header.svg';
 import housePlus from './assets/house-plus.svg';
 import { createHouse, deleteHouse, loadHouse, loadHouses, updateHouse } from './houses.js';
 import { useHouseSync } from './useHouseSync.js';
+import { DashboardWorkspace } from './DashboardWorkspace.jsx';
 import { MealWorkspace } from './MealWorkspace.jsx';
 import { CalendarWorkspace } from './CalendarWorkspace.jsx';
 import { MaintenanceWorkspace } from './MaintenanceWorkspace.jsx';
@@ -46,12 +47,16 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     setViewingMaintenance(false);
     setViewingCalendar(false);
     setViewingMeals(false);
+    setViewingDashboard(false);
+    setFinanceFilter('ALL');
     setCalendarReturn(null);
   }
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const [viewingMembers, setViewingMembers] = useState(false);
   const [viewingShopping, setViewingShopping] = useState(false);
+  const [viewingDashboard, setViewingDashboard] = useState(false);
+  const [financeFilter, setFinanceFilter] = useState('ALL');
   const [viewingMeals, setViewingMeals] = useState(false);
   const [mealRevision, setMealRevision] = useState(0);
   const invalidateMeals = useCallback(() => setMealRevision(value => value + 1), []);
@@ -180,8 +185,8 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
       onMembers={() => { setViewingMaintenance(false); setViewingMembers(true); }} />;
   }
 
-  if (viewingFinance && active?.canEdit) {
-    return <FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken} memberRevision={memberRevision} revision={financeRevision} incomeRevisions={incomeRevisions}
+  if (viewingFinance && active?.canEdit && active.canAccessFinance) {
+    return <FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken} memberRevision={memberRevision} revision={financeRevision} incomeRevisions={incomeRevisions} initialFilter={financeFilter}
       onHome={() => setViewingFinance(false)} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
       onShopping={() => { setViewingFinance(false); setViewingShopping(true); }}
       onTasks={() => { setViewingFinance(false); setViewingTasks(true); }}
@@ -245,6 +250,14 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     );
   }
 
+  if (viewingDashboard && active) {
+    return <DashboardWorkspace key={active.id} house={active} revision={shoppingRevision + taskRevision + financeRevision + memberRevision}
+      syncWarning={syncWarning} onExpired={onExpired} onSelectHouse={() => selectHouse(null)}
+      onModules={() => setViewingDashboard(false)} onShopping={() => setViewingShopping(true)}
+      onTasks={() => setViewingTasks(true)} onMembers={() => setViewingMembers(true)}
+      onFinance={filter => { setFinanceFilter(filter); setViewingFinance(true); }} />;
+  }
+
   return (
     <main className={active ? 'frame houses-page house-overview' : 'frame houses-page'}>
       <header className="houses-header">
@@ -295,6 +308,9 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
                 </div>
                 <span className="house-summary-mark"><img src={houseAddress} width="20" height="20" alt="" /></span>
               </div>
+              <button className="primary house-secondary" type="button" onClick={() => setViewingDashboard(true)}>
+                Painel
+              </button>
               <button className="primary house-secondary" type="button" onClick={() => setViewingMembers(true)}>
                 Moradores
               </button>
@@ -304,7 +320,8 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
               <button className="primary house-secondary" type="button" onClick={() => setViewingTasks(true)}>
                 Tarefas
               </button>
-              {active.canEdit && <button className="primary house-secondary" type="button" onClick={() => setViewingFinance(true)}>
+              {active.canEdit && active.canAccessFinance && <button className="primary house-secondary" type="button"
+                onClick={() => { setFinanceFilter('ALL'); setViewingFinance(true); }}>
                 Financeiro
               </button>}
               <button className="primary house-secondary" type="button" onClick={() => setViewingMeals(true)}>

@@ -32,9 +32,10 @@ async function requestExpense(houseId, { signal, csrfToken, expenseId, data, pay
   return method === 'GET' ? { items: body, timeZone: response.headers.get('X-House-Time-Zone') || 'America/Fortaleza' } : body;
 }
 
-export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, revision, incomeRevisions, onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
+export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, revision, incomeRevisions, initialFilter = 'ALL', onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired }) {
   const [expenses, setExpenses] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState('');
+  const [filter, setFilter] = useState(initialFilter);
   const listRequest = useRef(null);
   const [members, setMembers] = useState(null);
   const [form, setForm] = useState(null);
@@ -73,6 +74,8 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
   const active = expenses?.find(expense => expense.id === activeId);
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const month = selectedMonth || today.slice(0, 7);
+  const visibleExpenses = expenses?.filter(expense => filter === 'ALL'
+    || (filter === 'PENDING' ? expense.paymentStatus === 'PENDING' : expense.dueStatus === 'OVERDUE'));
   const monthExpenses = expenses?.filter(expense => expense.dueOn?.startsWith(month)) ?? [];
 
   function showList() {
@@ -162,6 +165,9 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
             value={selectedMonth} min="0001-01" max="9999-12" onChange={event => {
               if (!event.target.value || event.target.validity.valid) changeMonth(event.target.value);
             }} /></label>
+          <label className="finance-month">Situação<select aria-label="Filtrar situação" value={filter} onChange={event => setFilter(event.target.value)}>
+            <option value="ALL">Todas</option><option value="PENDING">Pendentes</option><option value="OVERDUE">Vencidas</option>
+          </select></label>
           {selectedMonth && <button type="button" className="quiet-action" onClick={() => changeMonth('')}>Mostrar todos os meses</button>}
         </div>
         {notice && <p className="house-notice" role="status">{notice}</p>}
@@ -173,7 +179,7 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
           </div>
           <section className="shopping-group finance-expenses" aria-labelledby="finance-expenses-title">
             <h2 id="finance-expenses-title">Lançamentos da casa</h2>
-            {expenses.length ? <ul>{expenses.map(expense => <li key={expense.id} className="finance-expense-row">
+            {visibleExpenses.length ? <ul>{visibleExpenses.map(expense => <li key={expense.id} className="finance-expense-row">
               <div className="shopping-item-text">
                 <button type="button" className="shopping-item-name finance-open-expense" onClick={() => {
                   setNotice('');
@@ -185,7 +191,7 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
                 <small className="finance-expense-status" data-status={expense.dueStatus}>{statusLabel[expense.dueStatus]}</small>
               </div>
               <img className="finance-row-chevron" src={chevron} width="20" height="20" alt="" />
-            </li>)}</ul> : <p role="status">{selectedMonth ? 'Nenhuma despesa com vencimento no mês selecionado.' : 'Nenhuma despesa registrada.'}</p>}
+            </li>)}</ul> : <p role="status">{selectedMonth ? 'Nenhuma despesa com vencimento no mês selecionado.' : filter === 'ALL' ? 'Nenhuma despesa registrada.' : 'Nenhuma despesa neste filtro.'}</p>}
           </section>
           <button type="button" className="primary finance-save" onClick={() => {
             setNotice('');

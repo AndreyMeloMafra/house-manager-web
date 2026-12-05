@@ -1,3 +1,4 @@
+import { CsvImportScreen } from './CsvImportScreen.jsx';
 import { HouseNavigation } from './HouseNavigation.jsx';
 import { BrandMark } from './BrandMark.jsx';
 import React, { useEffect, useRef, useState } from 'react';
@@ -10,6 +11,7 @@ import { addShoppingItem, deleteShoppingItem, loadShopping, updateShoppingItem }
 import './shopping.css';
 
 export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onHouseSelection, onLogout, onExpired, initialCreate = false }) {
+  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState(initialCreate && house.canEdit ? { mode: 'create' } : null);
   const [removal, setRemoval] = useState(null);
   const [selectingRemoval, setSelectingRemoval] = useState(false);
@@ -158,11 +160,33 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
       {confirmation && <button className="shopping-switch-house" type="button" disabled={removing} onClick={onHouseSelection}>
         <img src={removalHome} width="20" height="20" alt="" />Trocar de casa
       </button>}
-      <HouseNavigation current="shopping" disabled={removing} onCurrent={() => { setEditing(null); setRemoval(null); setSelectingRemoval(false); }} />
+      <HouseNavigation current="shopping" disabled={removing} onCurrent={() => { setImporting(false); setEditing(null); setRemoval(null); setSelectingRemoval(false); }} />
       <button className="shopping-account" type="button" onClick={onLogout} aria-label="Sair"><span>{initials}</span>{displayName.split(' ')[0]}</button>
     </aside>
     <div className="shopping-content">
-      {confirmation ? <ShoppingRemoval item={confirmation} busy={removing} error={removalError}
+      {importing && house.canEdit ? <div className="finance-tool">
+        <CsvImportScreen title="Importar itens"
+          introduction="Use um CSV UTF-8 com até 500 linhas. Confira a prévia antes de adicionar os itens à lista."
+          help="Use Nome ou Item como cabeçalho. O prazo padrão só se aplica a recorrentes sem prazo na planilha. A reposição de itens já comprados conta a partir da importação."
+          extraFields={<label>Prazo padrão para recorrentes · opcional<input type="number" name="defaultDays" min="1" max="2147483647" step="1"
+            inputMode="numeric" placeholder="Dias" /></label>}
+          request={async (suffix, data) => {
+            const response = await fetch('/api/v1/houses/' + encodeURIComponent(house.id) + '/shopping-items/imports' + suffix, {
+              method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken }, body: data,
+            });
+            if (response.status === 401) onExpired();
+            const body = await response.json().catch(() => null);
+            if (!response.ok || !body) throw new Error(body?.detail || 'Não foi possível importar os itens.');
+            return body;
+          }}
+          renderItem={row => row.item && <div>{[
+            row.item.quantity == null ? null : [row.item.quantity, row.item.unit].filter(Boolean).join(' '),
+            row.item.recurring ? 'Reposição em ' + row.item.replenishmentDays + ' dia(s)' : 'Esporádica',
+            row.purchaseStatus === 'PURCHASED' ? 'Comprado' : 'A comprar'
+          ].filter(Boolean).join(' · ')}</div>}
+          onChanged={() => { setStatus('TO_BUY'); setAttempt(value => value + 1); }} />
+        <button type="button" className="quiet-action" onClick={() => setImporting(false)}>Voltar a Compras</button>
+      </div> : confirmation ? <ShoppingRemoval item={confirmation} busy={removing} error={removalError}
         onCancel={cancelRemoval} onConfirm={confirmRemoval} /> : editing && house.canEdit ? <ShoppingForm initial={editing.item} houseId={house.id} csrfToken={csrfToken} onExpired={onExpired}
         onCancel={() => setEditing(null)} onConflict={() => setAttempt(value => value + 1)} onSaved={item => {
           applyItem(item);
@@ -233,6 +257,7 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
         {house.canEdit && <button type="button" className="primary shopping-add" onClick={() => setEditing({ mode: 'create' })}>
           <img src={plus} alt="" />Adicionar item
         </button>}
+        {house.canEdit && <button type="button" className="calendar-secondary" onClick={() => setImporting(true)}>Importar itens</button>}
       </>}
     </div>
   </main>;

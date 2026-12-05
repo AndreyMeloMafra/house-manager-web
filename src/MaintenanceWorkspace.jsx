@@ -5,6 +5,7 @@ import home from './assets/shopping-remove-home.svg';
 import chevron from './assets/house-chevron.svg';
 import { readMembers } from './members.js';
 import './finance.css';
+import { MaintenanceExtras } from './MaintenanceExtras.jsx';
 import './maintenance.css';
 
 const states = { OPEN: 'Aberta', IN_PROGRESS: 'Em andamento', COMPLETED: 'Concluída' };
@@ -22,14 +23,16 @@ async function requestMaintenance(houseId, options, caseId) {
 }
 
 export function MaintenanceWorkspace({ house, userId, csrfToken, revision, memberRevision, syncWarning,
-  onSelectHouse, onExpired }) {
+  onSelectHouse, onExpired, initialCreate = false }) {
+  const [history, setHistory] = useState(false);
+  const [filters, setFilters] = useState({ from: '', to: '', location: '', responsible: '', status: '' });
   const [items, setItems] = useState(null);
   const [members, setMembers] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [editing, setEditing] = useState(null);
   const [changingStatus, setChangingStatus] = useState(false);
   const [updateError, setUpdateError] = useState('');
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(initialCreate && (house.canEdit || house.canRegisterMaintenance));
   const [listError, setListError] = useState('');
   const [memberError, setMemberError] = useState('');
   const [notice, setNotice] = useState('');
@@ -81,6 +84,13 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
   const names = new Map(eligible.map(person => [person.userId, person.displayName]));
 
   const selected = items?.find(item => item.id === selectedId);
+  const visibleItems = history ? items?.filter(item => {
+    const date = item.createdAt.slice(0, 10);
+    return (!filters.from || date >= filters.from) && (!filters.to || date <= filters.to)
+      && (!filters.location || item.location?.toLocaleLowerCase('pt-BR').includes(filters.location.toLocaleLowerCase('pt-BR')))
+      && (!filters.responsible || item.responsibleId === filters.responsible)
+      && (!filters.status || item.status === filters.status);
+  }) : items;
   function showList() {
     setEditing(null);
     setUpdateError('');
@@ -104,12 +114,12 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
     }
   }
 
-  async function advance(item, status) {
+  async function advance(item, status, reopenReason) {
     setChangingStatus(true);
     setUpdateError('');
     setNotice('');
     try {
-      await saveChanges(item.id, { status });
+      await saveChanges(item.id, { status, ...(reopenReason && { reopenReason }) });
     } catch (failure) {
       setUpdateError(failure.message);
     } finally {
@@ -160,8 +170,24 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
           responsible={names.get(selected.responsibleId)} canEdit={house.canEdit}
           changingStatus={changingStatus} error={updateError}
           onEdit={() => { setNotice(''); setUpdateError(''); setEditing(selected); }}
-          onAdvance={status => advance(selected, status)} /> : <>
-        <h1>Manutenções</h1>
+          onAdvance={(status, reason) => advance(selected, status, reason)}
+          extras={<MaintenanceExtras key={selected.id} houseId={house.id} caseId={selected.id}
+            canEdit={house.canEdit} csrfToken={csrfToken} revision={revision + attempt} />} /> : <>
+        <h1>{history ? 'Histórico de manutenções' : 'Manutenções'}</h1>
+        <button className="quiet-action" type="button" onClick={() => setHistory(!history)}>
+          {history ? 'Voltar às manutenções' : 'Consultar histórico'}
+        </button>
+        {history && <div className="finance-form finance-fields">
+          <label>De<input type="date" value={filters.from} onChange={event => setFilters({ ...filters, from: event.target.value })} /></label>
+          <label>Até<input type="date" value={filters.to} onChange={event => setFilters({ ...filters, to: event.target.value })} /></label>
+          <label>Local<input value={filters.location} onChange={event => setFilters({ ...filters, location: event.target.value })} /></label>
+          <label>Responsável<select value={filters.responsible} onChange={event => setFilters({ ...filters, responsible: event.target.value })}>
+            <option value="">Todos</option>{eligible.map(person => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}
+          </select></label>
+          <label>Status<select value={filters.status} onChange={event => setFilters({ ...filters, status: event.target.value })}>
+            <option value="">Todos</option>{Object.entries(states).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select></label>
+        </div>}
         <p className="shopping-intro">Acompanhe as ocorrências da casa.</p>
         {memberError && !house.canEdit && <>
           <p className="error" role="status">Não foi possível conferir seu papel na casa.</p>
@@ -170,7 +196,7 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
         {items === null ? !listError && <p role="status">Carregando manutenções…</p> : (
           <section className="shopping-group finance-expenses" aria-labelledby="maintenance-occurrences">
             <h2 id="maintenance-occurrences">Ocorrências</h2>
-            {items.length ? <ul>{items.map(item => <li key={item.id} className="maintenance-row">
+            {visibleItems.length ? <ul>{visibleItems.map(item => <li key={item.id} className="maintenance-row">
               <button type="button" onClick={() => { setNotice(''); setSelectedId(item.id); }}>
                 <span className="shopping-item-text">
                   <strong>{item.title}</strong>
@@ -190,13 +216,15 @@ export function MaintenanceWorkspace({ house, userId, csrfToken, revision, membe
   </main>;
 }
 
-function MaintenanceDetails({ item, houseName, responsible, canEdit, changingStatus, error, onEdit, onAdvance }) {
+function MaintenanceDetails({ item, houseName, responsible, canEdit, changingStatus, error, onEdit, onAdvance, extras }) {
+  const [reopening, setReopening] = useState(false);
   const next = { OPEN: 'IN_PROGRESS', IN_PROGRESS: 'COMPLETED' }[item.status];
   const fields = [
     ['Responsável', responsible ?? (item.responsibleId ? 'Nome indisponível' : null)],
     ['Local', item.location],
     ['Descrição', item.description],
     ['Data planejada', item.plannedOn && dateFormat.format(new Date(item.plannedOn + 'T00:00:00Z'))],
+    ['Recorrência', item.repeatDays && 'A cada ' + item.repeatDays + ' dias'],
     ['Registrada em', dateFormat.format(new Date(item.createdAt))],
   ];
   return <>
@@ -221,9 +249,19 @@ function MaintenanceDetails({ item, houseName, responsible, canEdit, changingSta
         </button>}
         <button className="maintenance-edit finance-save" type="button" disabled={changingStatus}
           onClick={onEdit}>Editar manutenção</button>
+        {item.status === 'COMPLETED' && <button type="button" className="maintenance-edit" onClick={() => setReopening(!reopening)}>Reabrir manutenção</button>}
+        {item.status === 'COMPLETED' && reopening && <form className="finance-form" onSubmit={event => {
+          event.preventDefault();
+          const reason = new FormData(event.currentTarget).get('reason').trim();
+          if (reason) onAdvance('OPEN', reason);
+        }}>
+          <label>Motivo da reabertura<input name="reason" required /></label>
+          <button className="primary" disabled={changingStatus}>Confirmar reabertura</button>
+        </form>}
         {error && <p className="error" role="alert">{error}</p>}
       </div>}
     </div>
+    {extras}
   </>;
 }
 
@@ -247,6 +285,13 @@ function MaintenanceForm({ item, members, memberError, onRetryMembers, onSave, o
       const value = fields.get(field)?.trim() || null;
       if (item ? value !== (item[field] ?? null) : value !== null) data[field] = value;
     }
+    const repeat = fields.get('repeatDays');
+    const repeatDays = repeat ? Number(repeat) : null;
+    if (repeatDays && !fields.get('plannedOn')) {
+      setError('Informe a data da manutenção recorrente.');
+      return;
+    }
+    if (item ? repeatDays !== (item.repeatDays ?? null) : repeatDays !== null) data.repeatDays = repeatDays;
     setSaving(true);
     setError('');
     try {
@@ -269,6 +314,7 @@ function MaintenanceForm({ item, members, memberError, onRetryMembers, onSave, o
           <label>Local · opcional<input name="location" defaultValue={item?.location} placeholder="Banheiro" /></label>
           <label>Data · opcional<input type="date" name="plannedOn" defaultValue={item?.plannedOn} min="0001-01-01" max="9999-12-31" /></label>
         </div>
+        <label>Repetir a cada quantos dias · opcional<input type="number" name="repeatDays" min="1" max="3650" defaultValue={item?.repeatDays} /></label>
         <label>Responsável · opcional<select name="responsibleId" aria-label="Responsável · opcional" defaultValue={item?.responsibleId ?? ''}>
           <option value="">Selecionar morador</option>
           {item?.responsibleId && !members.some(person => person.userId === item.responsibleId) &&

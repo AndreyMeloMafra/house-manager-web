@@ -5,10 +5,13 @@ import { dayLabel, localDateTime, weekLabel } from './calendarDates.js';
 const maxBytes = 512 * 1024;
 const providers = { GOOGLE: 'Google Agenda', MICROSOFT: 'Microsoft Outlook / 365' };
 
+import { FilePicker } from './FilePicker.jsx';
+
 export function CalendarImport({ houseId, week, zone, csrfToken, onExpired, onComplete, importReturn }) {
   const [mode, setMode] = useState(importReturn?.provider ?? 'source');
   const [connection, setConnection] = useState(null);
   const [calendars, setCalendars] = useState(null);
+  const [fileName, setFileName] = useState('');
   const [preview, setPreview] = useState(null);
   const [selected, setSelected] = useState({});
   const [error, setError] = useState(importReturn?.failed ? 'A autorização não foi concluída. Você pode tentar novamente.' : '');
@@ -131,6 +134,7 @@ export function CalendarImport({ houseId, week, zone, csrfToken, onExpired, onCo
 
   function showSource(source) {
     setError('');
+    setFileName('');
     setMode(source);
   }
 
@@ -229,10 +233,11 @@ export function CalendarImport({ houseId, week, zone, csrfToken, onExpired, onCo
     </> : <form className="finance-form calendar-import-form" onSubmit={upload}>
       <fieldset disabled={busy}>
         <label>Início da semana<input name="weekStart" type="date" defaultValue={week} required /></label>
-        <label>Arquivo iCalendar<input name="file" type="file" accept=".ics,text/calendar" required /></label>
+        <FilePicker label="Arquivo iCalendar" hint="Selecione um arquivo .ics" accept=".ics,text/calendar"
+          fileName={fileName} onFileChange={setFileName} disabled={busy} />
         {error && <p className="error" role="alert">{error}</p>}
         <div className="finance-actions">
-          <button className="primary calendar-main-action" type="submit">{busy ? 'Carregando…' : 'Conferir compromissos'}</button>
+          <button className="primary calendar-main-action" type="submit" disabled={!fileName}>{busy ? 'Carregando…' : 'Conferir compromissos'}</button>
           <button className="quiet-action" type="button" onClick={() => showSource('source')}>Voltar</button>
         </div>
       </fieldset>

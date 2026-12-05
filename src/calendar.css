@@ -71,7 +71,6 @@
 .calendar-import-candidate > label { display: flex; align-items: center; gap: 8px; }
 .shopping-page.calendar-page .calendar-import h2 { font-size: 16px; color: #182e29; text-transform: none; letter-spacing: normal; }
 .calendar-import-visibility > strong { display: block; font-size: 13px; margin: 7px 0 5px; }
-.calendar-import-form input[type=file] { height: auto; padding: 8px 12px; }
 .calendar-cancelled { color: #8c332d; }
 .calendar-entry-state { display: block; font-weight: 700; }
 .calendar-recurrence { display: grid; gap: 10px; }

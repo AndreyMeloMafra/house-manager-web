@@ -5,11 +5,11 @@ import home from './assets/shopping-remove-home.svg';
 import chevron from './assets/house-chevron.svg';
 import people from './assets/shopping-remove-people.svg';
 import { amountInput, cents } from './financeAmount.js';
+import { FinanceReceipts, FinanceTools, financeCategories as categories, financeRequest } from './FinanceTools.jsx';
 import { FinanceSummary } from './FinanceSummary.jsx';
 import { readMembers } from './members.js';
 import './finance.css';
 
-const categories = ['Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Outros'];
 const installmentLabel = expense => expense.installmentCount ? `Parcela ${expense.installmentIndex} de ${expense.installmentCount}` : '';
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -43,6 +43,7 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
   const [form, setForm] = useState(initialCreate && house.canEdit ? {} : null);
   const [activeId, setActiveId] = useState(null);
   const [showSummary, setShowSummary] = useState(false);
+  const [tools, setTools] = useState(null);
   const [paymentView, setPaymentView] = useState(null);
   const [timeZone, setTimeZone] = useState('America/Fortaleza');
   const [error, setError] = useState('');
@@ -82,6 +83,7 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
 
   function showList() {
     setShowSummary(false);
+    setTools(null);
     setForm(null);
     setActiveId(null);
     setPaymentView(null);
@@ -133,15 +135,25 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
       <HouseNavigation current="modules" />
     </aside>
     <div className="shopping-content">
-      <p className="shopping-remove-section">{form || active || showSummary ? <button type="button" onClick={showList}>Financeiro</button> : 'Financeiro'}</p>
+      <p className="shopping-remove-section">{form || active || showSummary || tools ? <button type="button" onClick={showList}>Financeiro</button> : 'Financeiro'}</p>
       {error ? <>
         <p className="error" role="alert">{error}</p>
         <button type="button" className="quiet-action" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
-      </> : showSummary && names.size > 0 ? (
+      </> : tools ? <FinanceTools view={tools} houseId={house.id} csrfToken={csrfToken} month={month} names={names}
+        onBack={showList} onChanged={() => setAttempt(value => value + 1)} /> : showSummary && names.size > 0 ? (
         <FinanceSummary house={house} initialMonth={month} names={names} userId={userId} csrfToken={csrfToken} revision={revision + attempt} incomeRevisions={incomeRevisions}
           memberRevision={memberRevision} onBack={showList} onExpired={onExpired} />
       ) : form && members ? <ExpenseForm initial={form.expense} members={members} onCancel={() => setForm(null)}
-        save={async (data, count) => {
+        save={async (data, count, recurrence) => {
+          if (recurrence) {
+            const { tags, dueOn, ...expense } = data;
+            await financeRequest(house.id, 'planning/series', { method: 'POST', csrfToken,
+              data: { expense, tags: tags ?? '', startsOn: dueOn, ...recurrence } });
+            setForm(null);
+            setAttempt(value => value + 1);
+            setNotice('Série cadastrada. A primeira ocorrência já está na lista.');
+            return;
+          }
           const installments = !form.expense && (count > 1 || Boolean(data.tags));
           const { tags, ...fields } = data;
           const result = await requestExpense(house.id, { csrfToken, expenseId: form.expense?.id, installments,
@@ -154,7 +166,7 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
           <PaymentForm expense={active} today={today} onCancel={() => setPaymentView(null)}
             onSave={date => changePayment('PUT', date)} />
         ) : <ExpenseDetail key={active.id + '-' + paymentView} expense={active} responsible={names.get(active.responsibleId)}
-          receipt={paymentView === 'receipt' && Boolean(active.paidOn)} notice={notice} onBack={showList}
+          houseId={house.id} csrfToken={csrfToken} receipt={paymentView === 'receipt' && Boolean(active.paidOn)} notice={notice} onBack={showList}
           onPay={() => { setNotice(''); setPaymentView('register'); }}
           onEdit={() => setForm({ expense: active })} onUndo={() => changePayment('DELETE')}
           onCancelGroup={async () => {
@@ -205,7 +217,13 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
             setNotice('');
             setForm({});
           }}>Nova despesa</button>
-          <button type="button" className="shopping-remove-action finance-summary-entry" onClick={() => setShowSummary(true)}>Renda e rateio</button>
+          <div className="finance-tool-links">
+            <button type="button" className="calendar-secondary" onClick={() => setShowSummary(true)}>Renda e rateio</button>
+            <button type="button" className="calendar-secondary" onClick={() => setTools('series')}>Despesas recorrentes</button>
+            <button type="button" className="calendar-secondary" onClick={() => setTools('budget')}>Orçamento mensal</button>
+            <button type="button" className="calendar-secondary" onClick={() => setTools('evolution')}>Evolução financeira</button>
+            <button type="button" className="calendar-secondary" onClick={() => setTools('import')}>Importar custos</button>
+          </div>
         </>}
       </>}
     </div>
@@ -250,7 +268,7 @@ function PaymentForm({ expense, today, onSave, onCancel }) {
   </div>;
 }
 
-function ExpenseDetail({ expense, responsible, receipt, notice, onBack, onPay, onEdit, onUndo, onCancelGroup }) {
+function ExpenseDetail({ expense, responsible, houseId, csrfToken, receipt, notice, onBack, onPay, onEdit, onUndo, onCancelGroup }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const type = expense.shared ? 'Despesa compartilhada' : 'Despesa individual';
@@ -305,6 +323,7 @@ function ExpenseDetail({ expense, responsible, receipt, notice, onBack, onPay, o
         {expense.paidOn && !receipt && <p>Pago em {dateLabel(expense.paidOn)}</p>}
       </aside>
     </div>
+    {!receipt && <FinanceReceipts houseId={houseId} expenseId={expense.id} csrfToken={csrfToken} />}
   </div>;
 }
 
@@ -312,6 +331,8 @@ function ExpenseForm({ initial, members, save, onCancel }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [count, setCount] = useState(1);
+  const [frequency, setFrequency] = useState('');
+  const [startsOn, setStartsOn] = useState(initial?.dueOn ?? '');
   const previousResponsible = initial && !members.some(member => member.userId === initial.responsibleId);
 
   async function submit(event) {
@@ -337,7 +358,7 @@ function ExpenseForm({ initial, members, save, onCancel }) {
     try {
       const patch = initial ? Object.fromEntries(Object.entries(data).filter(([field, value]) => initial[field] !== value)) : data;
       if (initial && Object.keys(patch).length === 0) onCancel();
-      else await save(patch, count);
+      else await save(patch, count, frequency ? { frequency, endsOn: values.get('endsOn') || null } : null);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -360,8 +381,12 @@ function ExpenseForm({ initial, members, save, onCancel }) {
             <datalist id="expense-categories">{categories.map(category => <option key={category} value={category} />)}</datalist></label>
           <label>Valor<input name="amount" inputMode="decimal" placeholder="R$ 168,20"
             defaultValue={initial ? amountInput.format(initial.amountMinor / 100) : ''} required /></label>
-          <label>{count > 1 ? 'Primeiro vencimento' : initial?.installmentGroup ? 'Vencimento' : 'Vencimento · opcional'}<input name="dueOn" type="date" max="9999-12-31" defaultValue={initial?.dueOn} required={count > 1 || Boolean(initial?.installmentGroup)} /></label>
-          {!initial && <label>Quantidade de parcelas<input name="count" type="number" inputMode="numeric" min="1" max="60" required
+          <label>{frequency ? 'Início da série' : count > 1 ? 'Primeiro vencimento' : initial?.installmentGroup ? 'Vencimento' : 'Vencimento · opcional'}<input name="dueOn" type="date" max="9999-12-31" value={startsOn} onChange={event => setStartsOn(event.target.value)} required={Boolean(frequency) || count > 1 || Boolean(initial?.installmentGroup)} /></label>
+          {!initial && <label>Frequência<select value={frequency} onChange={event => { setFrequency(event.target.value); setCount(1); }}>
+            <option value="">Despesa avulsa ou parcelada</option><option value="WEEKLY">Semanal</option><option value="MONTHLY">Mensal</option>
+          </select></label>}
+          {frequency && <label>Fim da série · opcional<input name="endsOn" type="date" min={startsOn || undefined} max="9999-12-31" /></label>}
+          {!initial && !frequency && <label>Quantidade de parcelas<input name="count" type="number" inputMode="numeric" min="1" max="60" required
             value={count} onChange={event => setCount(event.target.valueAsNumber || '')} /></label>}
           <label>Etiquetas · opcional<input name="tags" maxLength={240} defaultValue={initial?.tags} placeholder="reforma, cozinha" /></label>
         </div>

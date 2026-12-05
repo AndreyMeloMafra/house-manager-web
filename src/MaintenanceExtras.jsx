@@ -1,3 +1,4 @@
+import { FilePicker } from './FilePicker.jsx';
 import React, { useEffect, useState } from 'react';
 import { amountInput, cents } from './financeAmount.js';
 
@@ -136,13 +137,8 @@ export function MaintenanceExtras({ houseId, caseId, canEdit, csrfToken, revisio
             setImageName('');
           }
         }}>
-          <label className="maintenance-image-picker">
-            <input name="file" required type="file" accept="image/jpeg,image/png"
-              aria-label="Selecionar imagem" disabled={busy}
-              onChange={event => setImageName(event.target.files[0]?.name ?? '')} />
-            <strong>{imageName ? 'Trocar imagem' : 'Selecionar imagem'}</strong>
-            <span aria-live="polite">{imageName || 'JPG ou PNG de até 5 MB'}</span>
-          </label>
+          <FilePicker label="Selecionar imagem" hint="JPG ou PNG de até 5 MB" accept="image/jpeg,image/png"
+            fileName={imageName} onFileChange={setImageName} disabled={busy} />
           <button type="submit" className="calendar-secondary" disabled={busy || !imageName}>Anexar imagem</button>
         </form>}
       </section>

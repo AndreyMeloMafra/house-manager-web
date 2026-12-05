@@ -1,3 +1,4 @@
+import { CsvImportScreen } from './CsvImportScreen.jsx';
 import { FilePicker } from './FilePicker.jsx';
 import React, { useEffect, useState } from 'react';
 import { cents } from './financeAmount.js';
@@ -182,41 +183,12 @@ function Reports({ houseId, csrfToken, month, names, budgetOnly }) {
 }
 
 function ImportCosts({ houseId, csrfToken, onChanged }) {
-  const { busy, error, run } = useFinanceAction();
-  const [fileName, setFileName] = useState('');
-  const [preview, setPreview] = useState(null);
-  const [result, setResult] = useState(null);
-  return <>
-    <h1>Importar custos</h1>
-    <p className="shopping-intro">Use um CSV UTF-8 com até 500 linhas. Informe o nome ou ID do morador responsável.</p>
-    <form className="finance-form finance-tool-card" onSubmit={event => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      setResult(null);
-      setPreview(null);
-      void run(async () => setPreview(await financeRequest(houseId, 'imports', { method: 'POST', csrfToken, data })));
-    }}>
-      <FilePicker label="Selecionar planilha CSV" hint="CSV em UTF-8 de até 512 KB" accept=".csv,text/csv"
-        fileName={fileName} disabled={busy} onFileChange={name => { setFileName(name); setPreview(null); setResult(null); }} />
-      <p className="finance-tool-help">Colunas obrigatórias: descrição, tipo, categoria, valor, vencimento, compartilhada e responsável. Os lançamentos são importados como pendentes.</p>
-      <button className="calendar-secondary" disabled={busy || !fileName}>Conferir planilha</button>
-    </form>
-    {error && <p className="error" role="alert">{error}</p>}
-    {result && <p className="house-notice" role="status">{result.imported} importada(s) · {result.rejected} rejeitada(s) · {result.ignored} ignorada(s)</p>}
-    {preview && <section className="finance-tool-card">
-      <h2>Prévia da importação</h2>
-      <p>{preview.valid} válida(s) · {preview.rejected} rejeitada(s) · {preview.ignored} ignorada(s)</p>
-      <ul className="finance-tool-list finance-import-rows">{preview.rows.map(row => <li key={row.line}>
-        <div><strong>Linha {row.line}</strong><div>{row.draft?.description || row.field}</div>
-          {row.reason && <small>{row.reason}</small>}</div>
-        <div>{row.status}{row.draft && <div>{money(row.draft.amountMinor)}</div>}</div>
-      </li>)}</ul>
-      <button type="button" className="primary" disabled={busy || !preview.valid || Boolean(result)} onClick={() => void run(async () => {
-        setResult(await financeRequest(houseId, 'imports/' + preview.id + '/confirm', { method: 'POST', csrfToken }));
-        onChanged();
-      })}>Importar linhas válidas</button>
-    </section>}
-  </>;
+  return <CsvImportScreen title="Importar custos"
+    introduction="Use um CSV UTF-8 com até 500 linhas. Informe o nome ou ID do morador responsável."
+    help="Colunas obrigatórias: descrição, tipo, categoria, valor, vencimento, compartilhada e responsável. Os lançamentos são importados como pendentes."
+    request={(suffix, data) => financeRequest(houseId, 'imports' + suffix, { method: 'POST', csrfToken, data })}
+    renderItem={row => row.draft && <div>{money(row.draft.amountMinor)}</div>}
+    onChanged={onChanged} />;
 }
 
 export function FinanceReceipts({ houseId, expenseId, csrfToken }) {

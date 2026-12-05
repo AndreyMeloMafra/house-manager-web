@@ -38,6 +38,8 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
   const [selectionAttempt, setSelectionAttempt] = useState(0);
 
   function selectHouse(id) {
+    setQuickAction('');
+    setAgendaDay(null);
     setActive(null);
     setSelectionError('');
     setSelectedId(id);
@@ -56,6 +58,8 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
   const [editing, setEditing] = useState(null);
   const [viewingMembers, setViewingMembers] = useState(false);
   const [viewingShopping, setViewingShopping] = useState(false);
+  const [quickAction, setQuickAction] = useState('');
+  const [agendaDay, setAgendaDay] = useState(null);
   const [viewingDashboard, setViewingDashboard] = useState(false);
   const [financeFilter, setFinanceFilter] = useState('ALL');
   const [viewingMeals, setViewingMeals] = useState(false);
@@ -161,6 +165,8 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
 
 
   function openSection(section) {
+    setQuickAction('');
+    setAgendaDay(null);
     setViewingMeals(false);
     setViewingCalendar(false);
     setCalendarReturn(null);
@@ -184,31 +190,31 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
 
   if (viewingCalendar && active) {
     return withNavigation(<CalendarWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
-      revision={calendarRevision} memberRevision={memberRevision} syncWarning={syncWarning} importReturn={calendarReturn}
+      revision={calendarRevision} memberRevision={memberRevision} syncWarning={syncWarning} importReturn={calendarReturn} initialDay={agendaDay}
       onSelectHouse={() => selectHouse(null)} onExpired={onExpired} />);
   }
 
   if (viewingMaintenance && active) {
-    return withNavigation(<MaintenanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
+    return withNavigation(<MaintenanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken} initialCreate={quickAction === 'maintenance'}
       revision={maintenanceRevision} memberRevision={memberRevision} syncWarning={syncWarning}
       onSelectHouse={() => selectHouse(null)} onExpired={onExpired} />);
   }
 
   if (viewingFinance && active?.canEdit && active.canAccessFinance) {
     return withNavigation(<FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
-      memberRevision={memberRevision} revision={financeRevision} incomeRevisions={incomeRevisions} initialFilter={financeFilter}
+      memberRevision={memberRevision} revision={financeRevision} incomeRevisions={incomeRevisions} initialFilter={financeFilter} initialCreate={quickAction === 'finance'}
       onSelectHouse={() => selectHouse(null)} onExpired={onExpired} />);
   }
 
   if (viewingTasks && active) {
     return withNavigation(<TaskWorkspace key={active.id} house={active} displayName={displayName} csrfToken={csrfToken}
-      revision={taskRevision} memberRevision={memberRevision} syncWarning={syncWarning}
+      revision={taskRevision} memberRevision={memberRevision} initialCreate={quickAction === 'tasks'} syncWarning={syncWarning}
       onHouseSelection={() => selectHouse(null)} onLogout={onLogout} onExpired={onExpired} />);
   }
 
   if (viewingShopping && active) {
     return withNavigation(<ShoppingWorkspace key={active.id} house={active} displayName={displayName} csrfToken={csrfToken}
-      revision={shoppingRevision} syncWarning={syncWarning}
+      revision={shoppingRevision} syncWarning={syncWarning} initialCreate={quickAction === 'shopping'}
       onHouseSelection={() => selectHouse(null)} onLogout={onLogout} onExpired={onExpired} />);
   }
 
@@ -244,7 +250,16 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
   }
 
   if (viewingDashboard && active) {
-    return withNavigation(<DashboardWorkspace key={active.id} house={active} revision={shoppingRevision + taskRevision + financeRevision + memberRevision}
+    return withNavigation(<DashboardWorkspace key={active.id} house={active} revision={shoppingRevision + taskRevision + financeRevision + memberRevision + maintenanceRevision}
+      calendarRevision={calendarRevision} csrfToken={csrfToken} canRegisterMaintenance={active.canEdit || active.canRegisterMaintenance}
+      onAgenda={day => { setQuickAction(''); setAgendaDay(day ?? null); setViewingCalendar(true); }}
+      onQuick={target => {
+        setQuickAction(target);
+        if (target === 'tasks') setViewingTasks(true);
+        if (target === 'shopping') setViewingShopping(true);
+        if (target === 'maintenance') setViewingMaintenance(true);
+        if (target === 'finance') { setFinanceFilter('ALL'); setViewingFinance(true); }
+      }}
       syncWarning={syncWarning} onExpired={onExpired} onSelectHouse={() => selectHouse(null)}
       onModules={() => setViewingDashboard(false)} onShopping={() => setViewingShopping(true)}
       onTasks={() => setViewingTasks(true)}

@@ -9,6 +9,9 @@ import { FinanceSummary } from './FinanceSummary.jsx';
 import { readMembers } from './members.js';
 import './finance.css';
 
+const categories = ['Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Outros'];
+const installmentLabel = expense => expense.installmentCount ? `Parcela ${expense.installmentIndex} de ${expense.installmentCount}` : '';
+
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const monthLabel = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -16,10 +19,10 @@ const dates = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'sh
 const dateLabel = value => dates.format(new Date(value + 'T00:00:00Z'));
 const statusLabel = { NO_DUE_DATE: 'Pendente', DUE: 'Pendente', OVERDUE: 'Vencida', PAID: 'Paga' };
 
-async function requestExpense(houseId, { signal, csrfToken, expenseId, data, payment, month } = {}) {
+async function requestExpense(houseId, { signal, csrfToken, expenseId, data, payment, month, installments, cancelGroup } = {}) {
   const base = '/api/v1/houses/' + encodeURIComponent(houseId) + '/finance/expenses';
-  const path = expenseId ? base + '/' + encodeURIComponent(expenseId) + (payment ? '/payment' : '') : month ? base + '?month=' + encodeURIComponent(month) : base;
-  const method = payment || (data ? (expenseId ? 'PATCH' : 'POST') : 'GET');
+  const path = cancelGroup ? base.replace(/expenses$/, 'planning/installments/') + encodeURIComponent(cancelGroup) + '/pending' : installments ? base.replace(/expenses$/, 'planning/installments') : expenseId ? base + '/' + encodeURIComponent(expenseId) + (payment ? '/payment' : '') : month ? base + '?month=' + encodeURIComponent(month) : base;
+  const method = cancelGroup ? 'DELETE' : payment || (data ? (expenseId ? 'PATCH' : 'POST') : 'GET');
   const response = await fetch(path, {
     method, signal,
     headers: csrfToken ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken } : undefined,
@@ -138,19 +141,30 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
         <FinanceSummary house={house} initialMonth={month} names={names} userId={userId} csrfToken={csrfToken} revision={revision + attempt} incomeRevisions={incomeRevisions}
           memberRevision={memberRevision} onBack={showList} onExpired={onExpired} />
       ) : form && members ? <ExpenseForm initial={form.expense} members={members} onCancel={() => setForm(null)}
-        save={async data => {
-          const expense = await requestExpense(house.id, { data, csrfToken, expenseId: form.expense?.id });
-          if (!expense) return onExpired();
-          receiveExpense(expense);
+        save={async (data, count) => {
+          const installments = !form.expense && (count > 1 || Boolean(data.tags));
+          const { tags, ...fields } = data;
+          const result = await requestExpense(house.id, { csrfToken, expenseId: form.expense?.id, installments,
+            data: installments ? { expense: fields, count, tags } : data });
+          if (!result) return onExpired();
+          for (const expense of Array.isArray(result) ? result : [result]) receiveExpense(expense);
           setForm(null);
-          setNotice('Despesa salva.');
+          setNotice(count > 1 ? `${count} parcelas registradas.` : 'Despesa salva.');
         }} /> : active ? paymentView === 'register' ? (
           <PaymentForm expense={active} today={today} onCancel={() => setPaymentView(null)}
             onSave={date => changePayment('PUT', date)} />
         ) : <ExpenseDetail key={active.id + '-' + paymentView} expense={active} responsible={names.get(active.responsibleId)}
           receipt={paymentView === 'receipt' && Boolean(active.paidOn)} notice={notice} onBack={showList}
           onPay={() => { setNotice(''); setPaymentView('register'); }}
-          onEdit={() => setForm({ expense: active })} onUndo={() => changePayment('DELETE')} /> : <>
+          onEdit={() => setForm({ expense: active })} onUndo={() => changePayment('DELETE')}
+          onCancelGroup={async () => {
+            const result = await requestExpense(house.id, { csrfToken, cancelGroup: active.installmentGroup });
+            if (!result) return onExpired();
+            setExpenses(items => items?.filter(item => item.installmentGroup !== active.installmentGroup || item.paidOn));
+            showList();
+            setAttempt(value => value + 1);
+            setNotice(result.removed ? 'Parcelas pendentes canceladas.' : 'Nenhuma parcela pendente.');
+          }} /> : <>
         <h1>Financeiro</h1>
         <p className="shopping-intro">Resumo da {house.name} · {monthLabel.format(new Date(month + '-01T00:00:00Z'))}</p>
         <div className="finance-list-filters">
@@ -180,6 +194,7 @@ export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, rev
                 }}>{expense.description}</button>
                 <small>{[expense.shared ? 'Compartilhada' : 'Individual',
                   names.get(expense.responsibleId) ?? 'Responsável sem vínculo ativo', money.format(expense.amountMinor / 100),
+                  expense.category, installmentLabel(expense),
                   expense.dueOn ? 'Vencimento em ' + dateLabel(expense.dueOn) : 'Sem vencimento · fora do resumo do mês'].filter(Boolean).join(' · ')}</small>
                 <small className="finance-expense-status" data-status={expense.dueStatus}>{statusLabel[expense.dueStatus]}</small>
               </div>
@@ -235,11 +250,24 @@ function PaymentForm({ expense, today, onSave, onCancel }) {
   </div>;
 }
 
-function ExpenseDetail({ expense, responsible, receipt, notice, onBack, onPay, onEdit, onUndo }) {
+function ExpenseDetail({ expense, responsible, receipt, notice, onBack, onPay, onEdit, onUndo, onCancelGroup }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const type = expense.shared ? 'Despesa compartilhada' : 'Despesa individual';
   const who = responsible ?? 'Sem vínculo ativo';
+
+  async function cancelGroup() {
+    if (busy || !window.confirm('Cancelar todas as parcelas pendentes desta despesa? As parcelas pagas serão mantidas.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onCancelGroup();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function undo() {
     if (busy) return;
@@ -267,10 +295,13 @@ function ExpenseDetail({ expense, responsible, receipt, notice, onBack, onPay, o
         </button> : <button type="button" className="primary" onClick={onPay}>Marcar como paga</button>}
         {receipt ? <button type="button" className="primary" disabled={busy} onClick={onBack}>Voltar ao Financeiro</button>
           : <button type="button" className="shopping-remove-action" disabled={busy} onClick={onEdit}>Editar despesa</button>}
+        {!receipt && expense.installmentGroup && <button type="button" className="shopping-remove-action" disabled={busy}
+          onClick={cancelGroup}>Cancelar parcelas pendentes</button>}
       </div>
       <aside className="shopping-remove-warning">
         <strong>Situação: {statusLabel[expense.dueStatus]}</strong>
         <p>{receipt ? type : expense.dueOn ? 'Vencimento em ' + dateLabel(expense.dueOn) : 'Sem vencimento'} · responsável: {who}</p>
+        <p>{[expense.category, installmentLabel(expense), expense.tags].filter(Boolean).join(' · ')}</p>
         {expense.paidOn && !receipt && <p>Pago em {dateLabel(expense.paidOn)}</p>}
       </aside>
     </div>
@@ -280,6 +311,7 @@ function ExpenseDetail({ expense, responsible, receipt, notice, onBack, onPay, o
 function ExpenseForm({ initial, members, save, onCancel }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [count, setCount] = useState(1);
   const previousResponsible = initial && !members.some(member => member.userId === initial.responsibleId);
 
   async function submit(event) {
@@ -287,7 +319,8 @@ function ExpenseForm({ initial, members, save, onCancel }) {
     if (busy) return;
     const values = new FormData(event.currentTarget);
     const description = values.get('description').trim();
-    const category = values.get('category').trim();
+    const categoryInput = values.get('category').trim();
+    const category = categories.find(value => value.localeCompare(categoryInput, 'pt-BR', { sensitivity: 'base' }) === 0) ?? categoryInput;
     const amountMinor = cents(values.get('amount'));
     if (!description || !category || amountMinor === null) {
       setError('Preencha a descrição e a categoria e informe um valor válido, como 168,20.');
@@ -295,6 +328,8 @@ function ExpenseForm({ initial, members, save, onCancel }) {
     }
     const data = { description, category, amountMinor, kind: values.get('kind'),
       responsibleId: values.get('responsibleId'), shared: values.get('shared') === 'true' };
+    const tags = values.get('tags').trim();
+    if (tags || initial?.tags) data.tags = tags;
     if (values.get('dueOn')) data.dueOn = values.get('dueOn');
     else if (initial?.dueOn) data.dueOn = null;
     setBusy(true);
@@ -302,7 +337,7 @@ function ExpenseForm({ initial, members, save, onCancel }) {
     try {
       const patch = initial ? Object.fromEntries(Object.entries(data).filter(([field, value]) => initial[field] !== value)) : data;
       if (initial && Object.keys(patch).length === 0) onCancel();
-      else await save(patch);
+      else await save(patch, count);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -312,6 +347,7 @@ function ExpenseForm({ initial, members, save, onCancel }) {
 
   return <>
     <h1>Registrar ou editar despesa</h1>
+    {initial?.installmentGroup && <p className="shopping-intro">As alterações se aplicam à {installmentLabel(initial).toLowerCase()}.</p>}
     <p className="shopping-intro">Dados do lançamento da casa.</p>
     <form className="finance-form" onSubmit={submit}>
       <fieldset disabled={busy}>
@@ -320,10 +356,14 @@ function ExpenseForm({ initial, members, save, onCancel }) {
           <label>Tipo<select name="kind" defaultValue={initial?.kind ?? 'VARIABLE'}>
             <option value="VARIABLE">Variável</option><option value="FIXED">Fixa</option>
           </select></label>
-          <label>Categoria<input name="category" placeholder="Moradia" defaultValue={initial?.category} required /></label>
+          <label>Categoria<input name="category" list="expense-categories" placeholder="Moradia" defaultValue={initial?.category} required />
+            <datalist id="expense-categories">{categories.map(category => <option key={category} value={category} />)}</datalist></label>
           <label>Valor<input name="amount" inputMode="decimal" placeholder="R$ 168,20"
             defaultValue={initial ? amountInput.format(initial.amountMinor / 100) : ''} required /></label>
-          <label>Vencimento · opcional<input name="dueOn" type="date" max="9999-12-31" defaultValue={initial?.dueOn} /></label>
+          <label>{count > 1 ? 'Primeiro vencimento' : initial?.installmentGroup ? 'Vencimento' : 'Vencimento · opcional'}<input name="dueOn" type="date" max="9999-12-31" defaultValue={initial?.dueOn} required={count > 1 || Boolean(initial?.installmentGroup)} /></label>
+          {!initial && <label>Quantidade de parcelas<input name="count" type="number" inputMode="numeric" min="1" max="60" required
+            value={count} onChange={event => setCount(event.target.valueAsNumber || '')} /></label>}
+          <label>Etiquetas · opcional<input name="tags" maxLength={240} defaultValue={initial?.tags} placeholder="reforma, cozinha" /></label>
         </div>
         <label>Responsável<select aria-label="Responsável" name="responsibleId" defaultValue={initial?.responsibleId ?? ''} required>
           <option value="">Selecione</option>

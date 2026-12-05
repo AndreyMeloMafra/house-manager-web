@@ -24,8 +24,8 @@ async function calendarRequest(houseId, suffix, options) {
 }
 
 export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRevision, syncWarning,
-  onSelectHouse, onExpired, importReturn }) {
-  const [weekChoice, setWeekChoice] = useState(null);
+  onSelectHouse, onExpired, importReturn, initialDay }) {
+  const [weekChoice, setWeekChoice] = useState(initialDay ? monday(initialDay) : null);
   const [zone, setZone] = useState('America/Fortaleza');
   const [loaded, setLoaded] = useState(null);
   const [members, setMembers] = useState([]);
@@ -196,7 +196,7 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
             <button type="button" onClick={() => { setError(''); showWeek(); setWeekChoice(shiftDay(week, -7)); }}>Semana anterior</button>
             <button type="button" onClick={() => { setError(''); showWeek(); setWeekChoice(shiftDay(week, 7)); }}>Próxima semana</button>
           </div>
-          {events ? <WeekGrid week={week} zone={zone} events={events}
+          {events ? <WeekGrid week={week} zone={zone} events={events} highlightedDay={initialDay}
             onSelect={id => { setNotice(''); setDetailId(id); }} /> : !error && <p role="status">Carregando agenda…</p>}
           {events && house.canEdit && <div className="calendar-actions">
             <button className="primary calendar-main-action" type="button"
@@ -209,7 +209,7 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
   </main>;
 }
 
-function WeekGrid({ week, zone, events, onSelect }) {
+function WeekGrid({ week, zone, events, onSelect, highlightedDay }) {
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = shiftDay(week, index);
     const label = dayLabel(date);
@@ -224,7 +224,7 @@ function WeekGrid({ week, zone, events, onSelect }) {
     {!events.length && <p>Nenhum compromisso nesta semana.</p>}
     <div className="calendar-days">
       {days.map(({ date, label, items }) => <section key={date} className={items.length ? 'calendar-day occupied' : 'calendar-day'}>
-        <h3><span>{label.weekday.slice(0, 3)}. · {label.day}</span><span>{label.weekday} · {label.day} {label.month}</span></h3>
+        <h3 aria-current={date === highlightedDay ? 'date' : undefined}><span>{label.weekday.slice(0, 3)}. · {label.day}</span><span>{label.weekday} · {label.day} {label.month}</span></h3>
         {items.map(item => {
           const time = item.allDay ? 'Dia inteiro' : localDateTime(item.startsAt, zone);
           return <button type="button" className="calendar-entry" key={item.id} onClick={() => onSelect(item.id)}>

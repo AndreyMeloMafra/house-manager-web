@@ -37,8 +37,8 @@ function TaskDueDate({ value, today }) {
 }
 
 export function TaskWorkspace({ house, displayName, csrfToken, revision, memberRevision, syncWarning,
-  onHouseSelection, onLogout, onExpired }) {
-  const [creating, setCreating] = useState(false);
+  onHouseSelection, onLogout, onExpired, initialCreate = false }) {
+  const [creating, setCreating] = useState(initialCreate && house.canEdit);
   const [deletingTask, setDeletingTask] = useState(false);
   const [editingTask, setEditingTask] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);

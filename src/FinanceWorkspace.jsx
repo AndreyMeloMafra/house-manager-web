@@ -31,13 +31,13 @@ async function requestExpense(houseId, { signal, csrfToken, expenseId, data, pay
   return method === 'GET' ? { items: body, timeZone: response.headers.get('X-House-Time-Zone') || 'America/Fortaleza' } : body;
 }
 
-export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, revision, incomeRevisions, initialFilter = 'ALL', onSelectHouse, onExpired }) {
+export function FinanceWorkspace({ house, userId, csrfToken, memberRevision, revision, incomeRevisions, initialFilter = 'ALL', onSelectHouse, onExpired, initialCreate = false }) {
   const [expenses, setExpenses] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState('');
   const [filter, setFilter] = useState(initialFilter);
   const listRequest = useRef(null);
   const [members, setMembers] = useState(null);
-  const [form, setForm] = useState(null);
+  const [form, setForm] = useState(initialCreate && house.canEdit ? {} : null);
   const [activeId, setActiveId] = useState(null);
   const [showSummary, setShowSummary] = useState(false);
   const [paymentView, setPaymentView] = useState(null);

@@ -9,8 +9,8 @@ import removalHome from './assets/shopping-remove-home.svg';
 import { addShoppingItem, deleteShoppingItem, loadShopping, updateShoppingItem } from './shopping.js';
 import './shopping.css';
 
-export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onHouseSelection, onLogout, onExpired }) {
-  const [editing, setEditing] = useState(null);
+export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onHouseSelection, onLogout, onExpired, initialCreate = false }) {
+  const [editing, setEditing] = useState(initialCreate && house.canEdit ? { mode: 'create' } : null);
   const [removal, setRemoval] = useState(null);
   const [selectingRemoval, setSelectingRemoval] = useState(false);
   const [removing, setRemoving] = useState(false);

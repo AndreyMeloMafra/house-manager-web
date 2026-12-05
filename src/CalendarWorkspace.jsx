@@ -1,9 +1,7 @@
+import { HouseNavigation } from './HouseNavigation.jsx';
+import { BrandMark } from './BrandMark.jsx';
 import React, { useEffect, useRef, useState } from 'react';
-import mark from './assets/shopping-remove-mark.svg';
 import home from './assets/shopping-remove-home.svg';
-import bag from './assets/shopping-remove-bag.svg';
-import people from './assets/shopping-remove-people.svg';
-import tasks from './assets/task-navigation.svg';
 import chevron from './assets/house-chevron.svg';
 import { readMembers } from './members.js';
 import { dayLabel, eventDays, instantAt, localDateTime, monday, shiftDay, weekLabel } from './calendarDates.js';
@@ -26,7 +24,7 @@ async function calendarRequest(houseId, suffix, options) {
 }
 
 export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRevision, syncWarning,
-  onHome, onSelectHouse, onShopping, onTasks, onMembers, onExpired, importReturn }) {
+  onSelectHouse, onExpired, importReturn }) {
   const [weekChoice, setWeekChoice] = useState(null);
   const [zone, setZone] = useState('America/Fortaleza');
   const [loaded, setLoaded] = useState(null);
@@ -139,19 +137,13 @@ export function CalendarWorkspace({ house, userId, csrfToken, revision, memberRe
   return <main className="shopping-page shopping-removing finance-page calendar-page">
     <aside className="shopping-sidebar">
       <div className="shopping-identity">
-        <span className="brand-mark"><img src={mark} width="20" height="20" alt="" /></span>
+        <BrandMark />
         <div><strong>{house.name}</strong><small>House Manager</small></div>
       </div>
       <button type="button" className="shopping-switch-house" onClick={onSelectHouse}>
         <img src={home} width="20" height="20" alt="" />Trocar de casa
       </button>
-      <nav className="shopping-nav" aria-label="Seções da casa">
-        <button type="button" onClick={onHome}><img src={home} width="20" height="20" alt="" />Início</button>
-        <button type="button" onClick={onShopping}><img src={bag} width="20" height="20" alt="" />Compras</button>
-        <button type="button" onClick={onTasks}><img src={tasks} width="20" height="20" alt="" />Tarefas</button>
-        <button type="button" className="finance-desktop-nav" onClick={onMembers}><img src={people} width="20" height="20" alt="" />Moradores</button>
-        <button type="button" aria-current="page" onClick={showWeek}><img src={home} width="20" height="20" alt="" />Agenda</button>
-      </nav>
+      <HouseNavigation current="modules" />
     </aside>
     <div className="shopping-content">
       <p className="shopping-remove-section">{form || detailId || importing

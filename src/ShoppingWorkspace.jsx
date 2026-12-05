@@ -1,20 +1,15 @@
+import { HouseNavigation } from './HouseNavigation.jsx';
+import { BrandMark } from './BrandMark.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import back from './assets/back.svg';
 import home from './assets/member-home.svg';
-import mark from './assets/house-header.svg';
-import people from './assets/member-people.svg';
 import plus from './assets/shopping-plus.svg';
-import bag from './assets/shopping-bag.svg';
 import check from './assets/shopping-check.svg';
-import tasksIcon from './assets/task-navigation.svg';
-import removalMark from './assets/shopping-remove-mark.svg';
 import removalHome from './assets/shopping-remove-home.svg';
-import removalBag from './assets/shopping-remove-bag.svg';
-import removalPeople from './assets/shopping-remove-people.svg';
 import { addShoppingItem, deleteShoppingItem, loadShopping, updateShoppingItem } from './shopping.js';
 import './shopping.css';
 
-export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onBack, onHouseSelection, onTasks, onMembers, onLogout, onExpired }) {
+export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syncWarning, onHouseSelection, onLogout, onExpired }) {
   const [editing, setEditing] = useState(null);
   const [removal, setRemoval] = useState(null);
   const [selectingRemoval, setSelectingRemoval] = useState(false);
@@ -155,24 +150,15 @@ export function ShoppingWorkspace({ house, displayName, csrfToken, revision, syn
 
   return <main className={'shopping-page' + (confirmation ? ' shopping-removing' : editing && house.canEdit ? ' shopping-editing' : '')}>
     <aside className="shopping-sidebar">
-      <div className="shopping-desktop-brand"><span className="brand-mark"><img src={mark} alt="" /></span>house manager</div>
-      <div className="shopping-identity"><span className="brand-mark"><img src={confirmation ? removalMark : mark} alt="" /></span>
+      <div className="shopping-desktop-brand"><BrandMark />house manager</div>
+      <div className="shopping-identity"><BrandMark />
 <div><strong>{house.name}</strong><small>{confirmation ? 'House Manager' : 'Organização da casa'}</small></div>
         <button className="shopping-avatar" type="button" aria-label="Sair" onClick={onLogout}>{initials}</button>
       </div>
       {confirmation && <button className="shopping-switch-house" type="button" disabled={removing} onClick={onHouseSelection}>
         <img src={removalHome} width="20" height="20" alt="" />Trocar de casa
       </button>}
-      <nav className="shopping-nav" aria-label="Seções da casa">
-        <button type="button" disabled={removing} onClick={onBack}><img src={confirmation ? removalHome : home} alt="" />Início</button>
-        <button type="button" aria-current="page" disabled={removing} onClick={() => {
-          setEditing(null);
-          setRemoval(null);
-          setSelectingRemoval(false);
-        }}><img src={confirmation ? removalBag : bag} alt="" />Compras</button>
-        <button type="button" disabled={removing} onClick={onTasks}><img src={tasksIcon} alt="" />Tarefas</button>
-        <button type="button" disabled={removing} onClick={onMembers}><img src={confirmation ? removalPeople : people} alt="" />Moradores</button>
-      </nav>
+      <HouseNavigation current="shopping" disabled={removing} onCurrent={() => { setEditing(null); setRemoval(null); setSelectingRemoval(false); }} />
       <button className="shopping-account" type="button" onClick={onLogout} aria-label="Sair"><span>{initials}</span>{displayName.split(' ')[0]}</button>
     </aside>
     <div className="shopping-content">

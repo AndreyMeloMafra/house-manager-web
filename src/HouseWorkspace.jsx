@@ -1,10 +1,11 @@
+import { HouseNavigation, HouseNavigationContext } from './HouseNavigation.jsx';
+import { BrandMark } from './BrandMark.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import back from './assets/back.svg';
 import brand from './assets/brand-home.svg';
 import houseAddress from './assets/house-address.svg';
 import houseCard from './assets/house-card.svg';
 import houseChevron from './assets/house-chevron.svg';
-import houseHeader from './assets/house-header.svg';
 import housePlus from './assets/house-plus.svg';
 import { createHouse, deleteHouse, loadHouse, loadHouses, updateHouse } from './houses.js';
 import { useHouseSync } from './useHouseSync.js';
@@ -158,70 +159,62 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
     return () => controller.abort();
   }, [selectedId, selectionAttempt, onExpired]);
 
+
+  function openSection(section) {
+    setViewingMeals(false);
+    setViewingCalendar(false);
+    setCalendarReturn(null);
+    setViewingMaintenance(false);
+    setViewingFinance(false);
+    setFinanceFilter('ALL');
+    setViewingTasks(section === 'tasks');
+    setViewingShopping(section === 'shopping');
+    setViewingMembers(section === 'members');
+    setViewingDashboard(section === 'home');
+  }
+
+  function withNavigation(view) {
+    return <HouseNavigationContext.Provider value={openSection}>{view}</HouseNavigationContext.Provider>;
+  }
+
   if (viewingMeals && active) {
-    return <MealWorkspace key={active.id} house={active} csrfToken={csrfToken} revision={mealRevision}
-      syncWarning={syncWarning} onExpired={onExpired}
-      onHome={() => setViewingMeals(false)} onSelectHouse={() => selectHouse(null)}
-      onShopping={() => { setViewingMeals(false); setViewingShopping(true); }}
-      onTasks={() => { setViewingMeals(false); setViewingTasks(true); }}
-      onMembers={() => { setViewingMeals(false); setViewingMembers(true); }} />;
+    return withNavigation(<MealWorkspace key={active.id} house={active} csrfToken={csrfToken} revision={mealRevision}
+      syncWarning={syncWarning} onExpired={onExpired} onSelectHouse={() => selectHouse(null)} />);
   }
 
   if (viewingCalendar && active) {
-    return <CalendarWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
+    return withNavigation(<CalendarWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
       revision={calendarRevision} memberRevision={memberRevision} syncWarning={syncWarning} importReturn={calendarReturn}
-      onHome={() => { setCalendarReturn(null); setViewingCalendar(false); }} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
-      onShopping={() => { setCalendarReturn(null); setViewingCalendar(false); setViewingShopping(true); }}
-      onTasks={() => { setCalendarReturn(null); setViewingCalendar(false); setViewingTasks(true); }}
-      onMembers={() => { setCalendarReturn(null); setViewingCalendar(false); setViewingMembers(true); }} />;
+      onSelectHouse={() => selectHouse(null)} onExpired={onExpired} />);
   }
 
   if (viewingMaintenance && active) {
-    return <MaintenanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
+    return withNavigation(<MaintenanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
       revision={maintenanceRevision} memberRevision={memberRevision} syncWarning={syncWarning}
-      onHome={() => setViewingMaintenance(false)} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
-      onShopping={() => { setViewingMaintenance(false); setViewingShopping(true); }}
-      onTasks={() => { setViewingMaintenance(false); setViewingTasks(true); }}
-      onMembers={() => { setViewingMaintenance(false); setViewingMembers(true); }} />;
+      onSelectHouse={() => selectHouse(null)} onExpired={onExpired} />);
   }
 
   if (viewingFinance && active?.canEdit && active.canAccessFinance) {
-    return <FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken} memberRevision={memberRevision} revision={financeRevision} incomeRevisions={incomeRevisions} initialFilter={financeFilter}
-      onHome={() => setViewingFinance(false)} onSelectHouse={() => selectHouse(null)} onExpired={onExpired}
-      onShopping={() => { setViewingFinance(false); setViewingShopping(true); }}
-      onTasks={() => { setViewingFinance(false); setViewingTasks(true); }}
-      onMembers={() => { setViewingFinance(false); setViewingMembers(true); }} />;
+    return withNavigation(<FinanceWorkspace key={active.id} house={active} userId={userId} csrfToken={csrfToken}
+      memberRevision={memberRevision} revision={financeRevision} incomeRevisions={incomeRevisions} initialFilter={financeFilter}
+      onSelectHouse={() => selectHouse(null)} onExpired={onExpired} />);
   }
 
   if (viewingTasks && active) {
-    return <TaskWorkspace key={active.id} house={active} displayName={displayName} csrfToken={csrfToken}
+    return withNavigation(<TaskWorkspace key={active.id} house={active} displayName={displayName} csrfToken={csrfToken}
       revision={taskRevision} memberRevision={memberRevision} syncWarning={syncWarning}
-      onHome={() => setViewingTasks(false)} onHouseSelection={() => selectHouse(null)}
-      onShopping={() => {
-        setViewingTasks(false);
-        setViewingShopping(true);
-      }} onMembers={() => {
-        setViewingTasks(false);
-        setViewingMembers(true);
-      }} onLogout={onLogout} onExpired={onExpired} />;
+      onHouseSelection={() => selectHouse(null)} onLogout={onLogout} onExpired={onExpired} />);
   }
 
   if (viewingShopping && active) {
-    return <ShoppingWorkspace key={active.id} house={active} displayName={displayName} csrfToken={csrfToken}
-      revision={shoppingRevision} syncWarning={syncWarning} onBack={() => setViewingShopping(false)}
-      onHouseSelection={() => selectHouse(null)} onTasks={() => {
-        setViewingShopping(false);
-        setViewingTasks(true);
-      }}
-      onMembers={() => {
-        setViewingShopping(false);
-        setViewingMembers(true);
-      }} onLogout={onLogout} onExpired={onExpired} />;
+    return withNavigation(<ShoppingWorkspace key={active.id} house={active} displayName={displayName} csrfToken={csrfToken}
+      revision={shoppingRevision} syncWarning={syncWarning}
+      onHouseSelection={() => selectHouse(null)} onLogout={onLogout} onExpired={onExpired} />);
   }
 
   if (viewingMembers && active) {
-    return <MemberWorkspace key={active.id} house={active} userId={userId} displayName={displayName} csrfToken={csrfToken} revision={memberRevision} syncWarning={syncWarning}
-      onBack={() => setViewingMembers(false)} onExpired={onExpired} onLeft={() => onAccessRevoked(active.id)} />;
+    return withNavigation(<MemberWorkspace key={active.id} house={active} userId={userId} displayName={displayName} csrfToken={csrfToken} revision={memberRevision} syncWarning={syncWarning}
+      onBack={() => setViewingMembers(false)} onExpired={onExpired} onLeft={() => onAccessRevoked(active.id)} />);
   }
 
   if (editing) {
@@ -251,20 +244,18 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
   }
 
   if (viewingDashboard && active) {
-    return <DashboardWorkspace key={active.id} house={active} revision={shoppingRevision + taskRevision + financeRevision + memberRevision}
+    return withNavigation(<DashboardWorkspace key={active.id} house={active} revision={shoppingRevision + taskRevision + financeRevision + memberRevision}
       syncWarning={syncWarning} onExpired={onExpired} onSelectHouse={() => selectHouse(null)}
       onModules={() => setViewingDashboard(false)} onShopping={() => setViewingShopping(true)}
-      onTasks={() => setViewingTasks(true)} onMembers={() => setViewingMembers(true)}
-      onFinance={filter => { setFinanceFilter(filter); setViewingFinance(true); }} />;
+      onTasks={() => setViewingTasks(true)}
+      onFinance={filter => { setFinanceFilter(filter); setViewingFinance(true); }} />);
   }
 
-  return (
-    <main className={active ? 'frame houses-page house-overview' : 'frame houses-page'}>
+  return withNavigation(
+    <main className={active ? 'frame houses-page house-overview with-house-navigation' : 'frame houses-page'}>
       <header className="houses-header">
         <div className="brand">
-          <span className="brand-mark">
-            <img src={active ? houseHeader : brand} width={active ? 20 : 19} height={active ? 20 : 19} alt="" />
-          </span>
+          <BrandMark />
           <div className="house-header-name">
             {active ? (
               <><h2>{active.name}</h2><small>Organização da casa</small></>
@@ -311,15 +302,9 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
               <button className="primary house-secondary" type="button" onClick={() => setViewingDashboard(true)}>
                 Painel
               </button>
-              <button className="primary house-secondary" type="button" onClick={() => setViewingMembers(true)}>
-                Moradores
-              </button>
-              <button className="primary house-secondary" type="button" onClick={() => setViewingShopping(true)}>
-                Compras
-              </button>
-              <button className="primary house-secondary" type="button" onClick={() => setViewingTasks(true)}>
-                Tarefas
-              </button>
+
+
+
               {active.canEdit && active.canAccessFinance && <button className="primary house-secondary" type="button"
                 onClick={() => { setFinanceFilter('ALL'); setViewingFinance(true); }}>
                 Financeiro
@@ -393,6 +378,7 @@ export function HouseWorkspace({ userId, displayName, csrfToken, onExpired, onLo
           </button>
         </section>
       )}
+      {active && <HouseNavigation current="modules" disabled={Boolean(deleting)} />}
     </main>
   );
 }

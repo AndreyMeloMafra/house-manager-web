@@ -77,7 +77,7 @@ for (const width of [390, 1440]) {
     if (width === 1440) {
       await page.getByRole('button', { name: /Trocar de casa/ }).click();
     } else {
-      await page.getByRole('button', { name: 'Início' }).click();
+      await page.getByRole('button', { name: 'Módulos' }).click();
       await page.getByRole('button', { name: 'Suas casas' }).click();
     }
     await page.getByRole('button', { name: houses[1].name }).click();

@@ -1,16 +1,14 @@
+import { HouseNavigation } from './HouseNavigation.jsx';
+import { BrandMark } from './BrandMark.jsx';
 import React, { useEffect, useState } from 'react';
-import mark from './assets/shopping-remove-mark.svg';
 import home from './assets/shopping-remove-home.svg';
-import bag from './assets/shopping-remove-bag.svg';
-import people from './assets/shopping-remove-people.svg';
-import tasks from './assets/task-navigation.svg';
 import chevron from './assets/house-chevron.svg';
 import './finance.css';
 import './calendar.css';
 import './dashboard.css';
 
 export function DashboardWorkspace({ house, revision, syncWarning, onExpired, onSelectHouse, onModules,
-  onShopping, onTasks, onMembers, onFinance }) {
+  onShopping, onTasks, onFinance }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [denied, setDenied] = useState(false);
@@ -54,19 +52,13 @@ export function DashboardWorkspace({ house, revision, syncWarning, onExpired, on
   return <main className="shopping-page shopping-removing finance-page calendar-page dashboard-page">
     <aside className="shopping-sidebar">
       <div className="shopping-identity">
-        <span className="brand-mark"><img src={mark} width="20" height="20" alt="" /></span>
+        <BrandMark />
         <div><strong>{house.name}</strong><small>House Manager</small></div>
       </div>
       <button type="button" className="shopping-switch-house" onClick={onSelectHouse}>
         <img src={home} width="20" height="20" alt="" />Trocar de casa
       </button>
-      <nav className="shopping-nav" aria-label="Seções da casa">
-        <button type="button" aria-current="page"><img src={home} width="20" height="20" alt="" />Início</button>
-        <button type="button" onClick={onShopping}><img src={bag} width="20" height="20" alt="" />Compras</button>
-        <button type="button" onClick={onTasks}><img src={tasks} width="20" height="20" alt="" />Tarefas</button>
-        <button type="button" className="finance-desktop-nav" onClick={onMembers}><img src={people} width="20" height="20" alt="" />Moradores</button>
-        <button type="button" onClick={onModules}><img src={home} width="20" height="20" alt="" />Módulos</button>
-      </nav>
+      <HouseNavigation current="home" />
     </aside>
     <div className="shopping-content">
       <p className="shopping-remove-section">Painel</p>

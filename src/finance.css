@@ -11,7 +11,7 @@
 @media (max-width: 779px) {
   .shopping-page.finance-page h1 { font-size: 24px; }
   .finance-form fieldset { gap: 11px; }
-  .finance-page .shopping-nav .finance-desktop-nav { display: none; }
+
 }
 @media (min-width: 780px) {
   .finance-save { width: min(320px, 100%); }

@@ -5,10 +5,10 @@
 .shopping-identity { display: flex; align-items: center; gap: 11px; padding: 16px 24px 0; font-size: 15px; }
 .shopping-identity small { display: block; color: #596960; font-size: 11px; margin-top: 2px; }
 .shopping-avatar { border: 0; border-radius: 50%; width: 38px; height: 38px; margin-left: auto; background: #e6ede5; color: #235a48; font-weight: 700; }
-.shopping-nav { background: #fff; border-top: 1px solid #d9ded5; position: fixed; z-index: 1; inset: auto 0 0; padding: 8px 8px max(14px, env(safe-area-inset-bottom)); display: flex; }
-.shopping-nav button { flex: 1; display: grid; place-items: center; gap: 5px; border: 0; background: none; color: #596960; font-size: 10px; padding: 7px; }
-.shopping-nav button[aria-current] { color: #153d33; font-weight: 700; }
-.shopping-nav img, .shopping-add img, .shopping-submit img, .shopping-back img { width: 20px; height: 20px; }
+
+
+
+.shopping-add img, .shopping-submit img, .shopping-back img { width: 20px; height: 20px; }
 .shopping-filters { display: flex; gap: 8px; margin: 28px 0; }
 .shopping-filters button { background: #fff; color: #235a48; border: 1px solid #d9ded5; border-radius: 999px; height: 33px; min-width: 118px; padding: 0 14px; font-weight: 600; font-size: 12px; }
 .shopping-filters button[aria-pressed=true] { background: #153d33; color: white; }
@@ -44,11 +44,11 @@
   .shopping-page .shopping-sidebar { display: flex; flex-direction: column; padding: 24px 16px; background: white; border-right: 1px solid #d9ded5; gap: 24px; }
   .shopping-desktop-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
   .shopping-identity { border-radius: 13px; background: #e6ede5; padding: 12px; gap: 8px; }
-  .shopping-identity .brand-mark { display: none; }
+
   .shopping-avatar { background: white; flex: 0 0 38px; }
-  .shopping-nav { position: static; border: 0; padding: 0; display: grid; gap: 8px; }
-  .shopping-nav button { display: flex; gap: 12px; font-size: 15px; padding: 14px; border-radius: 12px; }
-  .shopping-nav button[aria-current] { background: #e6ede5; }
+
+
+
   .shopping-content, .shopping-editing .shopping-content { padding: 68px clamp(24px, 3.34vw, 48px); }
   .shopping-page h1 { font-size: 44px; }
   .shopping-intro { font-size: 16px; margin: 10px 0 32px; }
@@ -79,8 +79,8 @@
 @media (min-width: 780px) {
   .shopping-page { grid-template-columns: 232px minmax(0, 1fr); }
   .shopping-page .shopping-sidebar { padding: 32px 20px; }
-  .shopping-identity .brand-mark { display: grid; width: 20px; height: 20px; background: none; }
-  .shopping-identity .brand-mark img { width: 20px; height: 20px; content: url('./assets/member-home.svg'); }
+
+
   .shopping-avatar { display: none; }
   .shopping-account { display: flex; align-items: center; gap: 10px; border: 0; background: none; margin-top: auto; padding: 6px 2px; text-align: left; color: #182e29; font: inherit; font-size: 13px; font-weight: 600; }
   .shopping-account span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f7ddd0; }
@@ -138,7 +138,7 @@
 @media (max-width: 779px) {
   .shopping-removing .shopping-content { padding-top: 12px; }
   .shopping-removing .shopping-identity { margin: 0 24px; padding: 16px 0; border-bottom: 1px solid #d9ded5; }
-  .shopping-removing .shopping-nav button { font-size: 11px; }
+
 }
 @media (min-width: 780px) {
   .shopping-content > .shopping-remove-action { width: min(201px, 100%); min-height: 52px; border-radius: 14px; }
@@ -146,8 +146,8 @@
   .shopping-removing .shopping-desktop-brand { display: none; }
   .shopping-removing .shopping-sidebar { padding: 32px 18px; gap: 23px; }
   .shopping-removing .shopping-identity { background: transparent; padding: 0 6px; }
-  .shopping-removing .shopping-identity .brand-mark { display: grid; width: 36px; height: 36px; background: #153d33; }
-  .shopping-removing .shopping-identity .brand-mark img { width: 20px; height: 20px; content: normal; }
+
+
   .shopping-switch-house { background: #e6ede5; color: #153d33; border: 0; padding: 16px 12px; border-radius: 13px; display: flex; align-items: center; gap: 9px; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
   .shopping-removing .shopping-content { padding-top: 61px; }
   .shopping-remove-layout { grid-template-columns: minmax(0, 320px) minmax(0, 412px); justify-content: space-between; align-items: start; gap: 24px; }

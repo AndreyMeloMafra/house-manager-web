@@ -1,3 +1,5 @@
+import { HouseNavigation } from './HouseNavigation.jsx';
+import { BrandMark } from './BrandMark.jsx';
 import React, { useEffect, useState } from 'react';
 import back from './assets/back.svg';
 import brand from './assets/brand-home.svg';
@@ -10,7 +12,6 @@ import envelope from './assets/invite-envelope.svg';
 import acceptMark from './assets/invite-accept.svg';
 import add from './assets/member-add.svg';
 import home from './assets/member-home.svg';
-import people from './assets/member-people.svg';
 import { answerInvitation, leaveHouse, promoteMember, readInvitation, readMembers, removeMember, sendInvitation } from './members.js';
 import { SentInvitations } from './SentInvitations.jsx';
 import { MemberSection } from './MemberSection.jsx';
@@ -109,7 +110,7 @@ export function MemberWorkspace({ house: current, userId, displayName, csrfToken
 
   return <main className="frame members-page">
     <header className="members-header">
-      <div className="brand"><span className="brand-mark"><img src={house} width="20" height="20" alt="" /></span>
+      <div className="brand"><BrandMark />
         <div className="house-header-name"><strong>{current.name}</strong><small>Organização da casa</small></div>
       </div>
       <span className="member-avatar" title={displayName}>{initials(displayName)}</span>
@@ -151,10 +152,7 @@ export function MemberWorkspace({ house: current, userId, displayName, csrfToken
       onClick={() => setLeaving(true)}>Sair da casa</button> : ownMembership && (
       <p className="member-creator-note">O vínculo do morador criador permanece ativo enquanto a casa existir.</p>
     )}
-    <nav className="member-navigation" aria-label="Navegação da casa">
-      <button type="button" onClick={onBack}><img src={home} width="20" height="20" alt="" />Início</button>
-      <span aria-current="page"><span className="member-nav-mark"><img src={people} width="20" height="20" alt="" /></span>Moradores</span>
-    </nav>
+    <HouseNavigation current="members" />
   </main>;
 }
 
@@ -247,7 +245,7 @@ export function InvitationReply({ id, csrfToken, onExpired, onClose, onLogout })
 
   if (declined) {
     return <main className="frame invite-declined">
-      <header className="brand"><span className="brand-mark"><img src={house} width="20" height="20" alt="" /></span>
+      <header className="brand"><BrandMark />
         <div className="house-header-name"><strong>{invite.houseName}</strong><small>House Manager</small></div>
       </header>
       <p className="invite-declined-section">Moradores</p>
@@ -262,7 +260,7 @@ export function InvitationReply({ id, csrfToken, onExpired, onClose, onLogout })
   }
 
   return <main className="frame invite-page invite-reply">
-    <header className="brand"><span className="brand-mark"><img src={brand} width="19" height="19" alt="" /></span>house manager</header>
+    <header className="brand"><BrandMark />house manager</header>
     <GreenPanel icon={envelope} size={42} />
     <h1>Você recebeu<br />um convite</h1>
     {invite && <p className="invite-description">{invite.senderName} convidou você para participar da {invite.houseName} como {roleNames[invite.role].toLowerCase()}.</p>}

@@ -1,13 +1,11 @@
+import { HouseNavigation } from './HouseNavigation.jsx';
+import { BrandMark } from './BrandMark.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import back from './assets/back.svg';
-import bag from './assets/shopping-remove-bag.svg';
 import check from './assets/shopping-check.svg';
 import home from './assets/shopping-remove-home.svg';
-import mark from './assets/house-header.svg';
 import completedIcon from './assets/shopping-check.svg';
-import people from './assets/shopping-remove-people.svg';
 import plus from './assets/shopping-plus.svg';
-import tasksIcon from './assets/task-navigation.svg';
 import { TaskCompletion, TaskCompletionReceipt } from './TaskCompletion.jsx';
 import { readMembers } from './members.js';
 import { completeTask, createTask, deleteTask, loadTasks, updateTask } from './tasks.js';
@@ -39,7 +37,7 @@ function TaskDueDate({ value, today }) {
 }
 
 export function TaskWorkspace({ house, displayName, csrfToken, revision, memberRevision, syncWarning,
-  onHome, onHouseSelection, onShopping, onMembers, onLogout, onExpired }) {
+  onHouseSelection, onLogout, onExpired }) {
   const [creating, setCreating] = useState(false);
   const [deletingTask, setDeletingTask] = useState(false);
   const [editingTask, setEditingTask] = useState(false);
@@ -200,20 +198,15 @@ export function TaskWorkspace({ house, displayName, csrfToken, revision, memberR
     : creating && house.canEdit ? ' shopping-editing task-creating' : '';
   return <main className={'shopping-page task-page' + pageMode}>
     <aside className="shopping-sidebar">
-      <div className="shopping-desktop-brand"><span className="brand-mark"><img src={mark} alt="" /></span>house manager</div>
-      <div className="shopping-identity"><span className="brand-mark"><img src={mark} alt="" /></span>
+      <div className="shopping-desktop-brand"><BrandMark />house manager</div>
+      <div className="shopping-identity"><BrandMark />
         <div><strong>{house.name}</strong><small>{completion ? 'House Manager' : 'Organização da casa'}</small></div>
         <button className="shopping-avatar" type="button" aria-label="Sair" onClick={onLogout}>{initials}</button>
       </div>
       <button type="button" className="task-house-selection" onClick={onHouseSelection}>
         <img src={home} width="20" height="20" alt="" /><span><strong>{house.name}</strong><small>Trocar de casa</small></span>
       </button>
-      <nav className="shopping-nav" aria-label="Seções da casa">
-        <button type="button" onClick={onHome}><img src={home} width="20" height="20" alt="" />Início</button>
-        <button type="button" onClick={onShopping}><img src={bag} width="20" height="20" alt="" />Compras</button>
-        <button type="button" aria-current="page" onClick={showList}><img src={tasksIcon} width="20" height="20" alt="" />Tarefas</button>
-        <button type="button" onClick={onMembers}><img src={people} width="20" height="20" alt="" />Moradores</button>
-      </nav>
+      <HouseNavigation current="tasks" onCurrent={showList} />
       <button className="shopping-account" type="button" onClick={onLogout} aria-label="Sair"><span>{initials}</span>{displayName.split(' ')[0]}</button>
     </aside>
     <div className="shopping-content">

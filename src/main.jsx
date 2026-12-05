@@ -1,3 +1,4 @@
+import { BrandMark } from './BrandMark.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
@@ -9,6 +10,7 @@ import lock from './assets/lock.svg';
 import { HouseWorkspace } from './HouseWorkspace.jsx';
 import { InvitationReply } from './MemberWorkspace.jsx';
 import './styles.css';
+import './mobile.css';
 
 const INVITE_KEY = 'house-manager:invitation';
 
@@ -116,13 +118,13 @@ function App() {
   return (
     <main className="frame">
       <header className="brand">
-        <span className="brand-mark"><img src={brand} width="19" height="19" alt="" /></span>
+        <BrandMark />
         house manager
       </header>
       <div className="illustration" aria-hidden="true">
         <span className="orbit" /><span className="sun" /><span className="hill" />
         <span className="garden" /><span className="peach" /><span className="cutout" />
-        <span className="horizon" /><img src={home} width="23" height="23" alt="" />
+        <span className="horizon" /><img className="hero-logo" src="/assets/house-manager-192.png" width="54" height="54" alt="" />
       </div>
       <section className="intro" aria-labelledby="title">
         <p className="eyebrow">Organização da casa</p>

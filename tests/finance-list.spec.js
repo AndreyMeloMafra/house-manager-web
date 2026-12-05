@@ -55,7 +55,7 @@ for (const width of [390, 1440]) {
     if (process.env.FINANCE_VISUAL_DIR) await page.screenshot({ path: process.env.FINANCE_VISUAL_DIR + '/financeiro-lista-' + width + '.png' });
     if (width === 1440) await page.getByRole('button', { name: 'Trocar de casa' }).click();
     else {
-      await page.getByRole('button', { name: 'Início', exact: true }).click();
+      await page.getByRole('button', { name: 'Módulos', exact: true }).click();
       await page.getByRole('button', { name: 'Suas casas' }).click();
     }
     await page.getByRole('button', { name: 'Casa do Mar' }).click();

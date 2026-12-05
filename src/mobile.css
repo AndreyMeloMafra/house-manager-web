@@ -1,0 +1,99 @@
+.app-brand-mark {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  background: transparent;
+}
+.brand-mark.app-brand-mark img {
+  display: block;
+  width: 36px;
+  height: 36px;
+  content: normal;
+  object-fit: contain;
+}
+.illustration .hero-logo { top: 24px; left: 24px; border-radius: 12px; }
+
+.house-navigation {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: white;
+  color: #596960;
+}
+.house-navigation button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 50px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: clamp(9px, 2.8vw, 11px);
+  cursor: pointer;
+}
+.house-navigation-icon { display: grid; place-items: center; width: 43px; height: 30px; border-radius: 11px; }
+.house-navigation img { display: block; }
+.house-navigation [aria-current=page] { color: #153d33; font-weight: 700; }
+.house-navigation [aria-current=page] .house-navigation-icon { background: #e6ede5; }
+.house-navigation button:disabled { cursor: default; opacity: .65; }
+.house-navigation :focus-visible { outline: 2px solid #235a48; outline-offset: -2px; }
+
+@media (min-width: 780px) {
+  .house-navigation { border: 1px solid #d9ded5; border-radius: 14px; margin-top: 16px; }
+  .shopping-sidebar .house-navigation, .sent-invitations-sidebar .house-navigation {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 0;
+    border: 0;
+  }
+  .sent-invitations-sidebar .house-navigation { margin-top: 24px; }
+  .shopping-sidebar .house-navigation button, .sent-invitations-sidebar .house-navigation button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+  .shopping-sidebar .house-navigation [aria-current=page], .sent-invitations-sidebar .house-navigation [aria-current=page] { background: #e6ede5; }
+  .shopping-sidebar .house-navigation-icon, .sent-invitations-sidebar .house-navigation-icon { width: 22px; }
+  .shopping-identity .brand-mark.app-brand-mark { width: 36px; height: 36px; background: transparent; }
+  .shopping-page:not(.shopping-removing) .shopping-desktop-brand + .shopping-identity > .app-brand-mark { display: none; }
+}
+@media (max-width: 779px) {
+  .house-navigation {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    border-top: 1px solid #d9ded5;
+    padding: 7px max(6px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  .with-house-navigation, .members-page, .sent-invitations-content, .shopping-content {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .shopping-identity { padding-top: calc(16px + env(safe-area-inset-top)); }
+  .frame { padding-top: calc(56px + env(safe-area-inset-top)); }
+  .frame.house-overview, .frame.members-page { padding-top: calc(52px + env(safe-area-inset-top)); }
+  .frame.sent-invitations-page, .frame.invite-declined { padding-top: calc(42px + env(safe-area-inset-top)); }
+  .frame, .shopping-content {
+    padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
+  }
+  :root { scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .shopping-filters { flex-wrap: wrap; }
+  .shopping-filters button { min-width: 0; }
+  .finance-fields > *, .shopping-quantity > * { min-width: 0; }
+}
+@media (max-width: 779px), (pointer: coarse) {
+  /* O Safari amplia automaticamente controles com texto menor que 16px. */
+  input:not([type=radio], [type=checkbox], [type=hidden], [type=button], [type=submit]), select, textarea {
+    font-size: 16px !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+}

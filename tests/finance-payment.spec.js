@@ -35,7 +35,7 @@ for (const width of [390, 1440]) {
     });
     await page.goto('/');
     await page.getByRole('button', { name: 'Financeiro', exact: true }).click();
-    await expect(page.getByText('Pendentes', { exact: true }).locator('..')).toHaveText('Pendentes0');
+    await expect(page.getByLabel('Situação dos lançamentos no mês do resumo').getByText('Pendentes', { exact: true }).locator('..')).toHaveText('Pendentes0');
     await page.getByRole('button', { name: 'Energia', exact: true }).click();
     await expect(page.getByText('Situação: Vencida')).toBeVisible();
     await page.getByRole('button', { name: 'Marcar como paga' }).click();
